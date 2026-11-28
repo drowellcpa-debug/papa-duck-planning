@@ -1,0 +1,6 @@
+-- 2026-11-28 Papa Duck: "can you also indicate 1 sold 24 left as well once we know its sold" (FBA box 1: PD-3100 The Midnight Line went
+-- from ready to reserved at Amazon). pipeline.fba_track_board() now adds per book sold (an Amazon sale in pipeline.sales_done for that PD
+-- after the box was sent) and per box sold / left; boxes stay on the card 60 days after Amazon closes them (was 14).
+-- Launch Pad v89: "💵 1 sold · 24 left at Amazon" under the box's progress bar; ready is counted against the books left;
+-- a shelved book Amazon puts on hold (reserved) shows 🛒 "On hold at Amazon (often a new order)".
+-- (Applied as migration fba_track_board_sold + an in-place edit for the 60 days.)
