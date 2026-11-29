@@ -165,6 +165,8 @@ textarea.pdlist { width: 100%; font-family: var(--f-mono); font-size: .9rem; pad
 .cz-h::before { content: "▾ "; color: var(--muted); font-size: .8em }
 .card.cz-closed .cz-h::before { content: "▸ " }
 .card.cz-closed { padding-bottom: 12px }
+/* 2026-11-29 Papa Duck: "can you add a collapse or open button on the to ship" */
+.shiptg .tg-o { display: none } .card.cz-closed .shiptg .tg-o { display: inline } .card.cz-closed .shiptg .tg-c { display: none }
 .hrow { display: flex; gap: 10px; justify-content: space-between; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px }
 .hrow.hready { border-color: var(--green-text); background: var(--green-bg, #eaf6ec) }
 .hbtns { display: flex; flex-direction: column; gap: 4px; flex: 0 0 auto } .hbtns button { padding: 6px 10px; font-size: .85rem }
@@ -323,6 +325,7 @@ function render() {
   { const sp = $("shiptop"); if (sp && !(sp.contains(document.activeElement) && document.activeElement.tagName === "INPUT")) { sp.innerHTML = shipCard();
       sp.querySelectorAll("[data-ship]").forEach((b) => b.onclick = () => shipTap(b.dataset.ship));
       sp.querySelectorAll("[data-shipcancel]").forEach((b) => b.onclick = () => cancelTap(b.dataset.shipcancel));
+      sp.querySelectorAll("[data-shiptoggle]").forEach((b) => b.onclick = () => { const c = b.closest("section.card"); if (c && window.lpCardOpen) window.lpCardOpen("To ship", c.classList.contains("cz-closed")); });
       sp.querySelectorAll("[data-shipsort]").forEach((b) => b.onclick = () => { shipSort = b.dataset.shipsort; try { localStorage.setItem("lp_ship_sort", shipSort); } catch (e) {} render(); }); } }
   try { renderBd(); } catch (e) { console.log("[bd]", e); }
   try { renderAudit(); } catch (e) { console.log("[audit]", e); }
@@ -1062,7 +1065,7 @@ const pullSort = (a, b) => {
 };
 function shipCard() {
   // 2026-11-18 Papa Duck "the sales to ship is not showing the card": it hid when everything was shipped - now it always shows
-  if (!toShip.length) return `<section class="card" aria-label="To ship"><h2 style="margin:0">📬 To ship · 0 sales</h2>
+  if (!toShip.length) return `<section class="card" aria-label="To ship"><h2 style="margin:0">📬 To ship · 0 sales<button type="button" class="ghost shiptg" data-shiptoggle="1" style="float:right;font-size:.9rem;padding:4px 12px"><span class="tg-o">▸ Open</span><span class="tg-c">▾ Close</span></button></h2>
     <p class="muted" style="margin:0">All caught up. Nothing waiting to ship. New sales show up here within about 5 minutes.</p></section>`;
   const names = { ebay: "eBay", ebay_other: "eBay Other", abe: "AbeBooks", etsy: "Etsy", amazon: "Amazon" };
   const order = ["abe", "ebay", "etsy", "amazon"];
@@ -1083,7 +1086,7 @@ function shipCard() {
       return `<div class="shiphead"><span class="sbadge ${esc(c)}">${names[c] || esc(c)}</span> ${l.filter((x) => !x.fba).length} to ship${l.some((x) => x.fba) ? " · " + l.filter((x) => x.fba).length + " FBA sold" : ""}</div>` + l.map(row).join(""); }).join("");
   } else body = [...toShip].sort(byPd).map(row).join("");
   return `<section class="card ask" aria-label="To ship">
-    <h2>📬 To ship · ${shipN} sale${shipN === 1 ? "" : "s"}${fbaN ? ` · 📦 ${fbaN} FBA sold today` : ""}${toShip.length ? ` · <span style="color:var(--green-text)">${money(toShip.reduce((a, x) => a + Number(x.price || 0), 0))}</span>` : ""}${abe ? ` · <span style="color:var(--yellow-ink)">${abe} AbeBooks</span>` : ""}</h2>
+    <h2>📬 To ship · ${shipN} sale${shipN === 1 ? "" : "s"}${fbaN ? ` · 📦 ${fbaN} FBA sold today` : ""}${toShip.length ? ` · <span style="color:var(--green-text)">${money(toShip.reduce((a, x) => a + Number(x.price || 0), 0))}</span>` : ""}${abe ? ` · <span style="color:var(--yellow-ink)">${abe} AbeBooks</span>` : ""}<button type="button" class="ghost shiptg" data-shiptoggle="1" style="float:right;font-size:.9rem;padding:4px 12px"><span class="tg-o">▸ Open</span><span class="tg-c">▾ Close</span></button></h2>
     <div class="row" role="group" aria-label="Sort the ship list" style="gap:6px">
       <button class="${shipSort === "pd" ? "" : "ghost"}" data-shipsort="pd" aria-pressed="${shipSort === "pd"}">By PD # (pulling)</button>
       <button class="${shipSort === "store" ? "" : "ghost"}" data-shipsort="store" aria-pressed="${shipSort === "store"}">By store (shipping)</button></div>
