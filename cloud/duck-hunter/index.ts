@@ -36,6 +36,9 @@
 // v17 (2026-11-24): the cloud fetches the listing photos itself when the extension sends none (see the check block).
 // v19 (2026-11-28, Papa Duck "yes I like that make it happen"): the morning hold watch also says List it now when the book's season
 //   ARRIVES without reaching its target (see watchHolds). Everything else about Duck Hunter is unchanged ("lets leave duck hunter as it is").
+// v20 (2026-11-28, "yes that is super" / "throw out the outliers only the median range"): every check adds 🛡️ Safe (sell today),
+//   🎯 Realistic (median season) and 📊 Likely range (middle half of real seasons) profit to the line under BUY/PASS (and out.plan).
+//   BUY/PASS is decided exactly as before.
 // v8f (2026-11-19 18:17): the season row only appears when the book proves it sells in that season, and only a proven store can be
 //   the headline "Best profit" (a PASS showed "Best profit $55.67" from a season price with 0 sales).
 // v8b (2026-11-19 18:00, "track when i buy them and watch the real prices weekly to let me know when to list them. I will not list them
@@ -548,7 +551,40 @@ Deno.serve(async (req) => {
     }
     const amzRow = stores.find((s: any) => s.store === "Amazon");
     if (amzRow && amzRow.now && amzRow.median3 && amzRow.now > amzRow.median3 * 1.3) amzRow.note = `today $${amzRow.now.toFixed(2)} is high: 3-year middle is $${amzRow.median3.toFixed(2)}`;
-    const out = { ok: true, ...base, verdict, why, cost, max_offer: maxOffer, best: best ? { store: best.store, profit: best.profit, sells: best.sells } : null, stores, hard };
+    // v20 (2026-11-28, Papa Duck "is there a way the duck hunter could give me a more realistic profit?" / "yes that is super"):
+    //   three profits under the BUY/PASS line. BUY/PASS itself is NOT changed.
+    //   🛡️ Safe = sell today (best proven eBay/Amazon price now; AbeBooks asking prices don't count)
+    //   🎯 Realistic = today's price x the lift real seasons gave in the 169-textbook back-test (claude/papa-duck-hunter-backtest-2026-11-28.md):
+    //      season 0-3 months away x1.03, 4-6 months x1.23, 7+ months x1.37 - never above the season price
+    const seaRow = stores.find((s: any) => s.season);
+    const nowRows = stores.filter((s: any) => !s.season && s.store !== "AbeBooks" && s.sells > 0);
+    const nowPick = (nowRows.filter((s: any) => s.proven).length ? nowRows.filter((s: any) => s.proven) : nowRows).sort((a: any, b2: any) => b2.sells - a.sells)[0];
+    let plan: any = null;
+    if (nowPick && !hard.length) {
+      const sea = seaRow?.season || base.chart?.season || null, months = sea && typeof sea.months_away === "number" ? sea.months_away : null;
+      const lift = seaRow && months != null ? (months <= 3 ? 1.03 : months <= 6 ? 1.23 : 1.37) : 1;
+      const safe = r2(nowPick.sells), bestSells = seaRow ? Math.max(seaRow.sells, safe) : safe;
+      const real = r2(Math.min(safe * lift, bestSells));
+      plan = { safe: { sells: safe, profit: r2(safe - cost), store: nowPick.store }, realistic: { sells: real, profit: r2(real - cost), lift, months },
+               best: { sells: r2(bestSells), profit: r2(bestSells - cost) } };
+      const m = (x: number) => (x < 0 ? "-$" : "$") + Math.abs(x).toFixed(2);
+      // v20b ("can you give me the probability gauge where you estimate it will go"): the odds come straight from the back-test - for each
+      //   lead time, the 21 cut points (0%,5%..100%) of (real season sold price / price before the season) over ~157 textbooks.
+      const CUTS: Record<string, number[]> = {
+        near: [0.42, 0.69, 0.8, 0.85, 0.9, 0.95, 0.97, 1.0, 1.0, 1.01, 1.03, 1.07, 1.12, 1.19, 1.27, 1.38, 1.46, 1.6, 1.73, 1.82, 3.29],   // 0-3 months
+        mid: [0.38, 0.65, 0.77, 0.86, 0.96, 1.0, 1.04, 1.07, 1.15, 1.2, 1.23, 1.27, 1.34, 1.44, 1.48, 1.61, 1.69, 1.76, 1.89, 2.13, 3.3],  // 4-6 months
+        far: [0.34, 0.52, 0.67, 0.82, 0.92, 0.98, 1.01, 1.09, 1.17, 1.24, 1.37, 1.43, 1.48, 1.54, 1.61, 1.68, 1.73, 1.83, 1.93, 2.14, 3.31] }; // 7+ months
+      const cuts = months == null ? null : CUTS[months <= 3 ? "near" : months <= 6 ? "mid" : "far"];
+      // v20c (Papa Duck "throw out the outliers only the median range"): the likely range is the MIDDLE HALF of the back-test books
+      //   (25th to 75th percentile = cut points 5 and 15); the top and bottom quarters are left out, and there is no separate best-case line.
+      if (cuts && seaRow) {
+        const lo = r2(safe * cuts[5]), hi = r2(Math.min(safe * cuts[15], Math.max(bestSells, real)));
+        plan.range = { lo: { sells: lo, profit: r2(lo - cost) }, hi: { sells: hi, profit: r2(hi - cost) } };
+      }
+      why += ` · 🛡️ Safe (sell today) ${m(plan.safe.profit)} · 🎯 Realistic${seaRow && months ? " (in season)" : ""} ${m(plan.realistic.profit)}`
+        + (plan.range ? ` · 📊 Likely range ${m(plan.range.lo.profit)} – ${m(plan.range.hi.profit)} (middle half of real seasons)` : "");
+    }
+    const out = { ok: true, ...base, verdict, why, cost, max_offer: maxOffer, best: best ? { store: best.store, profit: best.profit, sells: best.sells } : null, stores, hard, plan };
     await sql`insert into hunter.checks (url, isbn, title, cost, verdict, best_store, best_profit, result)
       values (${String(b.url || "").split("?")[0] || null}, ${base.ident.isbn || null}, ${base.ident.title || title || null}, ${cost}, ${verdict}, ${best?.store || null}, ${best?.profit ?? null}, ${sql.json(base)})`;
     return json(out);
