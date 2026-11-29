@@ -1,0 +1,6 @@
+-- 2026-11-29 PD-6378 Betty Crocker's Party Book: "Block 1 has eBay-forbidden words: papa duck" after 3 tries.
+-- The Book Station note called the PD sticker "Papa Duck's own removable inventory label"; the writer copied the name into Block 1.
+-- Trigger pipeline.drafts_b1_no_store_name (before insert/update of pricing, answers on pipeline.drafts):
+--   1) rewrites the note to "the seller's own removable inventory label" / "the seller filled this in";
+--   2) backstop: strips "Papa Duck" from Block 1 and clears that failed check.
+-- Applied as migration block1_no_store_name. PD-6378 fixed by it (list $27.99, sent); its Launch Pad card closed.
