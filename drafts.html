@@ -774,9 +774,18 @@ async function setAudOk(d, v){
     if (view.mode === "detail" && current()) renderDetail(current()); }
   catch (err){ const x = explain(err, SUPA); setNotice(x.kind, x.text); window.scrollTo(0, 0); }
 }
+// 2026-11-29 Papa Duck (PD-6378 "Block 1 has eBay-forbidden words" showed only on the Launch Pad): "yes but also does not allow me
+//   to enter the pd number until addressed". A description that failed Claude's checks now shows ⚠️ on the card, and the PD number
+//   can't be typed (so the book can't be sent) until it is fixed.
+function descFail(d){
+  const pr = (d && d.pricing) || {};
+  if (!d || d.price_stale || d.built_at || !Array.isArray(pr.checks_failed) || !pr.checks_failed.length) return "";
+  return String(pr.checks_failed[0] || "the description failed its checks");
+}
 function missingFor(d){
   d = latest(d);   // v59 (2026-11-01): answers saved while he typed the PD showed again as "Answer: ..." - always check the newest saved copy
   const m = merged(d), out = [];
+  if (descFail(d)) out.push("⚠️ Description problem - tell Claude: " + descFail(d));
   if (!audOf(d)) out.push("Family-friendly check (runs on its own, about a minute)");
   else if (audNeedsOk(d)) out.push("Your OK on the ⚠️ family-friendly flag (OK to list, or Don't list)");
   const pd = normPd(m.pd);
@@ -1125,6 +1134,7 @@ function rowHtml(d){
   const miss = d.status === "drafted" ? missingFor(d) : [];
   const nq = (d.questions || []).filter((q, i) => !isStd(q) && !String(merged(d).answers[i] || "").trim()).length;
   let chips = "";
+  if (descFail(d)) chips += '<span class="chip aud" title="' + esc(descFail(d)) + '">⚠️ Needs a look: description</span>';
   if (isHeld(d)) chips += '<span class="chip">🦆 Waiting for its season</span>' + (d.status === "drafted" ? '<span class="chip">Still to check</span>' : "");
   if (d.status === "failed") chips += '<span class="chip bad">Upload problem</span>';
   else if (d.status === "processing") chips += '<span class="chip">Working…</span>';
@@ -1363,8 +1373,9 @@ function renderDetail(d){
        '<button type="button" id="qplus" aria-label="One more copy"' + (d.built_at ? " disabled" : "") + ">+</button></div>" +
        '<div id="qtynote" style="color:var(--muted);font-size:.82rem;margin-top:4px">' + qtyNote(d) + "</div></div>" +
        '<div><label class="label" for="f-pd">PD number</label><div class="pdin"><span>PD-</span><input id="f-pd" inputmode="numeric" autocomplete="off" placeholder="2940" value="' +
-       esc(String(m.pd || "").replace(/^PD-?/i, "")) + '"' + (locked ? " disabled" : "") + "></div>" +
-       (locked ? "" : (audLow ? '<div style="margin-top:10px">' + audHtml(d, false) + "</div>" : "") + '<label class="label" for="f-pd2" style="margin-top:10px">Type it again to confirm</label><div class="pdin"><span>PD-</span><input id="f-pd2" inputmode="numeric" autocomplete="off" placeholder="same number" value="' +
+       esc(String(m.pd || "").replace(/^PD-?/i, "")) + '"' + (locked || descFail(d) ? " disabled" : "") + "></div>" +
+       (descFail(d) && !locked ? '<div class="notice warn" style="margin-top:10px">⚠️ The PD number is locked until the description is fixed: ' + esc(descFail(d)) + ". Tell Claude, or change the grade.</div>" : "") +
+       (locked || descFail(d) ? "" : (audLow ? '<div style="margin-top:10px">' + audHtml(d, false) + "</div>" : "") + '<label class="label" for="f-pd2" style="margin-top:10px">Type it again to confirm</label><div class="pdin"><span>PD-</span><input id="f-pd2" inputmode="numeric" autocomplete="off" placeholder="same number" value="' +
          esc(String((edits[d.id] || {}).pd2 || "").replace(/^PD-?/i, "")) + '"></div><div id="pdmatch" class="pdmatch">' + pdMatchText(d) + "</div>") +
        "</div></section>";
 

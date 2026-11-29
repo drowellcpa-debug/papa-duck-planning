@@ -169,6 +169,7 @@ textarea.pdlist { width: 100%; font-family: var(--f-mono); font-size: .9rem; pad
 .hrow.hready { border-color: var(--green-text); background: var(--green-bg, #eaf6ec) }
 .hbtns { display: flex; flex-direction: column; gap: 4px; flex: 0 0 auto } .hbtns button { padding: 6px 10px; font-size: .85rem }
 .hbar { height: 6px; background: var(--line); border-radius: 4px; margin-top: 4px; overflow: hidden } .hbar span { display: block; height: 100%; background: var(--green-text) }
+#nighttop:empty{display:none}
 </style>
 
 <header class="top">
@@ -178,6 +179,8 @@ textarea.pdlist { width: 100%; font-family: var(--f-mono); font-size: .9rem; pad
   </div>
   <div class="conn" id="conn"><svg class="lclock" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="none" stroke="currentColor" stroke-width="1.6"/><line class="hand" id="lhand" x1="12" y1="12" x2="12" y2="4" stroke="#F2C230" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg><span id="connt">Connecting to Supabase…</span></div>
 </header>
+<!-- 2026-11-29 Papa Duck: "when I send books to the launch pad can they show up on the top" - a running blast off sits above To ship -->
+<div id="nighttop" style="max-width:1320px;margin:0 auto;padding:14px max(16px, 2vw) 0;display:flex;flex-direction:column;gap:18px"></div>
 <div id="shiptop" style="max-width:1320px;margin:0 auto;padding:14px max(16px, 2vw) 0"></div>
 <div id="healthbox" style="max-width:1320px;margin:0 auto;padding:14px max(16px, 2vw) 0"></div>
 <div class="wrap">
@@ -326,9 +329,12 @@ function render() {
   try { renderTodo(); } catch (e) { console.log("[todo]", e); }
   const box = $("main");
   if (box.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;  // don't wipe what he is typing
+  const ntop = $("nighttop");
+  if (ntop && ntop.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;
   const n = st && st.night;
   let h = note ? `<div class="notice ${note.bad ? "bad" : "good"}" role="status">${esc(note.text)}</div>` : "";
   if (!n) {
+    if (ntop) ntop.innerHTML = "";
     $("nightline").textContent = "No blast off waiting";
     box.innerHTML = h + `<section class="card"><h2>Nothing waiting yet</h2><p class="muted" style="margin:0">When tonight's books are ready, press the button. I gather everything in Sent, ask you anything I need, then build the files.</p>
       <div class="row"><button id="startbtn">🚀 Start tonight's blast off</button></div></section>` + alertCard() + fbaTrackCard() + weekCard() + historyCard();
@@ -368,6 +374,7 @@ function render() {
     h += `<section class="card" aria-label="Night closed"><h2>✅ Night ${esc(n.night.replace(/-.*/, ""))} is closed · all cleared and listed</h2>
       <p style="margin:0">${n.pds.length} books, ${esc(n.pds[0])} to ${esc(n.pds[n.pds.length - 1])}. Every store sent, Airtable correct, live on the stores. The summary is saved in 🚀 Blast offs below.</p>
       <div class="row"><button class="ghost" id="startbtn">🚀 Start the next blast off</button><span class="muted" style="font-size:.9rem">or press 🚀 Blast off to Launch Pad in Drafts</span></div></section>`;
+    if (ntop) { ntop.innerHTML = h; h = ""; }   // 2026-11-29: tonight's blast off on top
     h += alertCard() + fbaTrackCard() + weekCard() + historyCard();
     box.innerHTML = h; wire(); return;
   }
@@ -375,6 +382,7 @@ function render() {
   // 4) send, one step at a time
   if (n.status === "ready_to_send") h += sendCard() + verifyCard();
   if (n.status === "dry_built") h += `<section class="card"><h2>Test run finished</h2><p style="margin:0">The test files were built and checked. Nothing was sent.</p></section>`;
+  if (ntop) { ntop.innerHTML = h; h = ""; }   // 2026-11-29: tonight's blast off (questions, build, send) on top, above To ship
   h += alertCard() + fbaTrackCard() + weekCard() + historyCard();
   box.innerHTML = h;
   wire();
@@ -1923,9 +1931,12 @@ function renderQty() {
 // Cards re-draw often, so a watcher re-applies the state to each new card. The Store audit keeps its own ▸ open button.
 (() => {
   // To ship stays open, and so do the blast off steps while a night is running (questions he must answer, Build, Send, summary).
-  const KEEP_OPEN = new Set(["To ship", "Question", "Prayerfully Reconsider", "Build", "Build progress", "Send", "Confirmation", "PD number check",
+  // 2026-11-29 Papa Duck: "the to ship can it default as collapsed with then my ability to open up. I am selling too many:)" -
+  //   To ship now starts closed (its title still shows the count); tap to open. One-time reset of the remembered open state.
+  const KEEP_OPEN = new Set(["Question", "Prayerfully Reconsider", "Build", "Build progress", "Send", "Confirmation", "PD number check",
     "Night closed", "Tonight's summary", "To deal with", "Combined invoice", "System Health"]), OWN = new Set(["Store audit"]);
   let open = {}; try { open = JSON.parse(localStorage.getItem("lp_open_cards") || "{}") || {}; } catch (e) { open = {}; }
+  try { if (!localStorage.getItem("lp_toship_closed_v1")) { delete open["To ship"]; localStorage.setItem("lp_toship_closed_v1", "1"); localStorage.setItem("lp_open_cards", JSON.stringify(open)); } } catch (e) {}
   const save = () => { try { localStorage.setItem("lp_open_cards", JSON.stringify(open)); } catch (e) {} };
   const isOpen = (k) => (k in open ? !!open[k] : KEEP_OPEN.has(k));
   function prep(card) {
