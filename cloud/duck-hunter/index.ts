@@ -34,6 +34,8 @@
 //   actually SOLD for (used price at each sales-rank drop in the season window, 75th percentile per year), not just the highest asking
 //   price; and every check shows the most he can offer and still make his minimum profit (pipeline.config hunter_min_profit).
 // v17 (2026-11-24): the cloud fetches the listing photos itself when the extension sends none (see the check block).
+// v19 (2026-11-28, Papa Duck "yes I like that make it happen"): the morning hold watch also says List it now when the book's season
+//   ARRIVES without reaching its target (see watchHolds). Everything else about Duck Hunter is unchanged ("lets leave duck hunter as it is").
 // v8f (2026-11-19 18:17): the season row only appears when the book proves it sells in that season, and only a proven store can be
 //   the headline "Best profit" (a PASS showed "Best profit $55.67" from a season price with 0 sales).
 // v8b (2026-11-19 18:00, "track when i buy them and watch the real prices weekly to let me know when to list them. I will not list them
@@ -242,11 +244,20 @@ async function watchHolds(sql: any, key: string, buyId: number | null) {
     const lowReady = !!sea?.low_stock && target != null && now != null && now >= target * 0.85 && now < target * 0.95;
     if (lowReady) note = `Only ${sea.sellers_now} sellers on Amazon now (usually ${sea.sellers_usual}) and the price is $${now.toFixed(2)} - list it now while supply is low`;
     else if (sea?.low_stock && target != null && now != null && now < target * 0.85) note += ` - only ${sea.sellers_now} sellers now (usually ${sea.sellers_usual}), price should climb`;
-    const isReady = target == null || (now != null && now >= target * 0.95) || lowReady;
+    // v19 (2026-11-28, Papa Duck "yes I like that make it happen"): the season has ARRIVED (its month, or the earlier "list in" month when
+    //   sellers pile in at the peak) but the target was never reached -> still say List it now, so the book sells in its best window at the
+    //   best price there is, instead of sitting through the season and waiting another year. (Back-test: season prices miss by ~30%.)
+    const curMon = MONTHS[new Date().getUTCMonth()], seaMon = h.season_month || sea?.month || "";
+    const seasonHere = !!seaMon && (curMon === seaMon || (!!sea?.flood && curMon === sea.list_from));
+    const seasonReady = seasonHere && target != null && !(now != null && now >= target * 0.95) && !lowReady;
+    if (seasonReady) note = `It's ${seaMon} - the season is here. Best Amazon price now ${now != null ? "$" + now.toFixed(2) : "unknown (no used copies)"}`
+      + ` (target was $${target!.toFixed(2)}). List it now while it sells - List it now checks eBay too and uses the higher price`;
+    const isReady = target == null || (now != null && now >= target * 0.95) || lowReady || seasonReady;
     if (isReady) ready++;
     const hist = [...(Array.isArray(h.history) ? h.history : []).filter((x: any) => x.d !== day), { d: day, now }].slice(-60);
+    const keep = h.season?.keep ? { keep: h.season.keep } : {};     // v19: a hand-set hold ("keep") stays hand-set
     await sql`update hunter.holds set asin = coalesce(asin, ${p.asin || null}), now_price = ${now}, checked_at = now(), target = ${target},
-        season_month = coalesce(season_month, ${sea?.month || null}), season = ${sql.json({ ...(sea || {}), note })}, history = ${sql.json(hist)},
+        season_month = coalesce(season_month, ${sea?.month || null}), season = ${sql.json({ ...(sea || {}), ...keep, note })}, history = ${sql.json(hist)},
         status = case when ${isReady} and status = 'holding' then 'ready' else status end,
         ready_at = case when ${isReady} and ready_at is null then now() else ready_at end where id = ${h.id}`;
   }
