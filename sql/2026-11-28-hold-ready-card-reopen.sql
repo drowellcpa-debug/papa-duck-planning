@@ -1,0 +1,4 @@
+-- 2026-11-28 23:20, Papa Duck "Is launch pad ok": Body Structures x2 turned ready (season arrived, duck-hunter v19) but no Launch Pad
+-- card showed. An older holdready:<id> card from 11/24 was already closed, and pipeline.alert_add only updates the detail of an
+-- existing dedupe row. hunter.holds_ready_alert() now REOPENS that card (done_at null, kind urgent, fresh title and time).
+-- Applied as migration holds_ready_alert_reopen (function body in the migration); holds 12 and 13 cards reopened by hand.
