@@ -1,3 +1,6 @@
+// v35 (2026-11-28, Papa Duck "Yes" - Reader's Digest Best Loved Books Vol 2/10 + Condensed Books went to Goodwill as "book club editions",
+//   and Vol 10 was priced $25.99 off a multi-volume LOT): Reader's Digest volumes are never a book club edition (price decides), and a
+//   single book is never compared against lots / bundles / multi-volume sets (the judge is told, and lot titles are dropped in code too).
 // v34 (2026-11-27 morning): Delia Smith still came out Goodwill $7.99 vs the old way's LIST - the ISBN search alone found 8+ copies, so the
 //   title search was skipped and the copies that sell (listed without the ISBN) were never seen. Smart now always runs BOTH searches
 //   (2 lookups, same as the old way); the savings come from the sold counters and the 3-day memory. Cache keys start "v2:" so the
@@ -111,7 +114,7 @@ Also check for his instant-pass red flags and set each true only if you can actu
 - tgatb: The Good and the Beautiful / Jenny Phillips material
 - self_printed: looks photocopied, home-printed or home-bound from a PDF
 - ex_library: library stickers, stamps, call-number labels, card pockets, barcodes, Mylar wrap
-- book_club: book club edition (no price on jacket, "Book Club Edition", small blind-stamp)
+- book_club: book club edition (no price on jacket, "Book Club Edition", small blind-stamp). Reader's Digest volumes (Condensed Books, Best Loved Books for Young Readers, Reader's Digest anthologies) are NOT book club editions - they are Reader's Digest's own original editions: book_club false.
 - international_edition: "International Edition", "Not for sale in the USA"
 - college_custom: Pearson / McGraw-Hill custom or college-specific edition. Only true when the book itself SAYS so: "Custom Edition", "Custom Edition for <school>", or a named school/course printed on the cover or copyright page. A title that merely contains the word "College" (College Accounting, College Algebra, College Physics) is a normal textbook - NOT custom.
 - imagination_library: Dolly Parton Imagination Library seal
@@ -454,7 +457,7 @@ ${JSON.stringify({ title: ident.title, author: ident.author, publisher: ident.pu
 Listings for sale now (id, price, condition, title):
 ${active.map((c) => `${c.i}\t$${c.price.toFixed(2)}\t${c.cond}\t${c.title}`).join("\n")}
 
-Keep ONLY listings that are the SAME book in a comparable edition and format. Drop: different books or volumes, lots/sets when his is single (or single when his is a set), teacher/answer keys when his is the student book (or vice versa), signed or true first editions when his is neither, Folio/Easton/leather editions, study guides, audiobooks, brand-new copies when his is used.
+Keep ONLY listings that are the SAME book in a comparable edition and format. Drop: different books or volumes, lots/sets/bundles when his is single (a listing that holds several volumes or several books is a LOT - drop it even if his volume is one of them) (or single when his is a set), teacher/answer keys when his is the student book (or vice versa), signed or true first editions when his is neither, Folio/Easton/leather editions, study guides, audiobooks, brand-new copies when his is used.
 Also fair_list: the list price you would set for a clean used copy of his (assume Good to Very Good), as his pricer. Aim for the middle-to-upper part of the kept copies, never the bargain end — do not undercut the busy low-priced sellers, and never below the cheapest kept copy. A number like 6.99, and fair_why in one short sentence.
 Respond ONLY JSON: {"keep":[1,2,3],"fair_list":0,"fair_why":""}` }], 400);
   const keep = new Set((out.keep || []).map(Number));
@@ -587,7 +590,9 @@ const handle = async (req: Request) => {
       // Never compare him against his own listings
       const me = String(conf.my_ebay_seller || "").toLowerCase();
       const notMine = (c: any) => !me || String(c.seller || "").toLowerCase() !== me;
-      const kept0: any = await judge(fastModel, ident, found.filter(notMine));
+      // v35: a single book is never priced off a lot / bundle / multi-volume listing (Reader's Digest Vol 10 came out $25.99 from a lot)
+      const LOTRX = /\blot\b|\bbundle\b|\bset of \d|\b\d+\s*(books|volumes|vols?\.?)\b|\bvol(ume)?s?\.?\s*\d+\s*(-|&|,|and|thru|through)\s*\d+/i;
+      const kept0: any = await judge(fastModel, ident, found.filter(notMine).filter((c: any) => ident.is_set || isItem || LOTRX.test(String(ident.title || "")) || !LOTRX.test(String(c.title || ""))));
       // sold counters on the matching copies (Drafts checks 40; a shelf sweep checks fewer to spare eBay's daily limit)
       let kept: any[];
       if (smart) {
@@ -638,7 +643,9 @@ const handle = async (req: Request) => {
       if (ident.tgatb) hard.push("🚨 The Good and the Beautiful — never list");
       if (ident.self_printed) hard.push("🚨 Looks self-printed / photocopied");
       if (ident.ex_library) hard.push("Ex-library markings");
-      if (ident.book_club) hard.push("Book club edition");
+      // v35: Reader's Digest volumes are their own original edition, never a "book club edition" - price decides
+      const isRD = /reader'?s digest/i.test([ident.title, ident.publisher, ident.subject, ident.search].join(" "));
+      if (ident.book_club && !isRD) hard.push("Book club edition");
       if (ident.international_edition) hard.push("International edition");
       // v28 (2026-11-26): "College Accounting Theory/Practice" (1960s McGraw-Hill) was sent to Goodwill as a custom edition just for the word College -
       //   only honor the flag when the book's own text says custom or names a course/school
