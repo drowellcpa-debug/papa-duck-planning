@@ -34,6 +34,9 @@
 //   actually SOLD for (used price at each sales-rank drop in the season window, 75th percentile per year), not just the highest asking
 //   price; and every check shows the most he can offer and still make his minimum profit (pipeline.config hunter_min_profit).
 // v17 (2026-11-24): the cloud fetches the listing photos itself when the extension sends none (see the check block).
+// v18 (2026-11-28, Papa Duck "so you have fixed the hunter app to be correct?" / "do it now"): Exploring Creation with Earth Science showed
+//   "eBay $33.99" (the scanner's asking-price middle) when copies really sold at about $25 on average. The eBay row now uses what copies
+//   actually SOLD for on average (scout grid sold_avg) whenever that is lower than the asking price, and says so ("sold avg $X (asking $Y)").
 // v8f (2026-11-19 18:17): the season row only appears when the book proves it sells in that season, and only a proven store can be
 //   the headline "Best profit" (a PASS showed "Best profit $55.67" from a season price with 0 sales).
 // v8b (2026-11-19 18:00, "track when i buy them and watch the real prices weekly to let me know when to list them. I will not list them
@@ -453,7 +456,7 @@ Deno.serve(async (req) => {
     let base: any = null;
     if (isbn) {
       const [c] = await sql`select result from hunter.checks where isbn = ${isbn} and at > now() - interval '6 hours' and result ? 'stores' order by at desc limit 1`;
-      if (c && c.result?.v === 7) base = c.result;
+      if (c && c.result?.v === 8) base = c.result;   // v18: older checks (eBay at asking price) are not reused
     }
     if (!base) {
       const [sc, kp2] = await Promise.all([
@@ -465,7 +468,10 @@ Deno.serve(async (req) => {
       if (sc.verdict === "RETAKE") return json({ ok: false, error: "Couldn't identify the book - type the ISBN with Fix it" });
       const id = sc.ident || {}, g = sc.grid || {}, amz = g.amazon || {}, eb = g.ebay || {}, abe = g.abe || {};
       const stores: any[] = [];
-      if (eb.n > 0 && sc.list) stores.push({ store: "eBay", sells: sc.list, selling: eb.sold > 0 ? `${eb.sold} sold` : `${eb.n} listed, none sold yet`, proven: eb.sold > 0 });
+      // v18: eBay counts at what copies actually SOLD for on average when that is lower than the asking-price middle (scout list)
+      const ebSold = Number(eb.sold_avg) > 0 ? r2(Number(eb.sold_avg)) : 0, ebSells = ebSold > 0 && ebSold < Number(sc.list) ? ebSold : Number(sc.list);
+      if (eb.n > 0 && sc.list) stores.push({ store: "eBay", sells: ebSells, asking: Number(sc.list),
+        selling: (eb.sold > 0 ? `${eb.sold} sold` : `${eb.n} listed, none sold yet`) + (ebSells < Number(sc.list) ? ` · sold avg $${ebSells.toFixed(2)} (asking $${Number(sc.list).toFixed(2)})` : ""), proven: eb.sold > 0 });
       const p0 = kp2 || null;
       let priceSeries = p0 ? series(p0.csv?.[21], true) : [];
       if (!priceSeries.some((x) => x != null) && p0) priceSeries = series(p0.csv?.[2], true).map((x) => (x == null ? null : r2(x + 3.99)));
@@ -498,7 +504,7 @@ Deno.serve(async (req) => {
         stores, scout_verdict: sc.verdict, scout_reason: sc.reason, hard: sc.hard || [], flags: (sc.flags || []).slice(0, 6), family: sc.family || "",
         amazon: { asin: p?.asin || sc.amazon?.asin || "", rank: amz.rank || null, sales90: amz.sales90 ?? null, offers: p?.stats?.current?.[12] > 0 ? p.stats.current[12] : null,
                   title: p?.title || "", image: p?.images?.[0]?.l ? "https://m.media-amazon.com/images/I/" + p.images[0].l : p?.imagesCSV ? "https://m.media-amazon.com/images/I/" + String(p.imagesCSV).split(",")[0] : "" },
-        chart: p ? { price: priceSeries, rank: series(p.csv?.[3], false), years: 3, m3, season: sea } : null, v: 7,
+        chart: p ? { price: priceSeries, rank: series(p.csv?.[3], false), years: 3, m3, season: sea } : null, v: 8,
       };
       const asin = base.amazon.asin || isbn13to10(isbn);
       const [h] = await sql`select hunter.history(${isbn || null}, ${asin || null}) as h`;
