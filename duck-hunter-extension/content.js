@@ -8,6 +8,7 @@
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const money = (n) => (n == null || isNaN(n) ? "—" : (n < 0 ? "-$" : "$") + Math.abs(Number(n)).toFixed(2));
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const held0 = (P, mon) => `<div style="font-size:11.5px">${mon && P.realistic.months ? "if you hold to " + esc(mon) : "if you sell now"}</div>`;   // v1.8
   const ask = (body, pass) => new Promise((done) => chrome.runtime.sendMessage({ type: "dh", body, pass }, (r) => done(r || { ok: false, error: "No answer" })));
 
   // ---------- read the listing ----------
@@ -100,6 +101,26 @@
     .form input{font-size:15px;padding:7px 8px;border:2px solid #ccc;border-radius:8px}
     .spin{padding:22px 12px;text-align:center;font-size:14px;color:#444}
     .err{padding:12px;color:#7f1d1d;font-size:13.5px}
+    .gauge{margin:10px 12px 0;border:1px solid #e3e7e4;border-radius:12px;padding:10px 12px 8px}
+    .gh{display:flex;justify-content:space-between;align-items:baseline;font-size:14px}
+    .gb{position:relative;height:64px;margin-top:6px}
+    .gb .track{position:absolute;left:0;right:0;top:26px;height:12px;border-radius:6px;background:#edf0ee}
+    .gb .band{position:absolute;top:26px;height:12px;border-radius:6px;background:#a7d8b5}
+    .gb .goal{position:absolute;top:14px;height:36px;border-left:2px dashed #b45309}
+    .gb .gl{position:absolute;top:0;font-size:11px;color:#92400e;transform:translateX(-50%);white-space:nowrap}
+    .gb .dot{position:absolute;border-radius:50%;box-sizing:border-box;transform:translateX(-50%)}
+    .gb .safe{top:21px;width:22px;height:22px;background:#fff;border:3px solid #475569}
+    .gb .real{top:18px;width:28px;height:28px;background:${GREEN};border:3px solid #fff;box-shadow:0 0 0 2px ${GREEN}}
+    .gb .ax{position:absolute;top:48px;font-size:11px;color:#4b544e}
+    .key{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:#39413c}.key span{display:flex;align-items:center;gap:5px}
+    .key i{display:inline-block;box-sizing:border-box}.k1{width:11px;height:11px;border-radius:50%;border:2.5px solid #475569}
+    .k2{width:11px;height:11px;border-radius:50%;background:${GREEN}}.k3{width:18px;height:8px;border-radius:4px;background:#a7d8b5}
+    .tiles{margin:10px 12px 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+    .t3{background:#f3f5f4;border-radius:10px;padding:9px 8px;display:flex;flex-direction:column;gap:2px}
+    .t3.hot{background:#dff3e4;outline:2px solid ${GREEN};color:#14532d}
+    .t3 .tl{font-size:11.5px;font-weight:700}.t3 b{font-size:20px}.t3 b.sm{font-size:15px;line-height:1.5}
+    .t3 .ts{font-size:11px;color:#4b544e}.t3 .tk{font-size:11px;font-weight:700}
+    .plain{margin:10px 12px 4px;font-size:12.5px;line-height:1.4;color:#39413c}
     a{color:${GREEN}}
   </style><div id="box"></div>`;
   const box = root.getElementById("box");
@@ -163,10 +184,42 @@
     const rows = (r.stores || []).map((s) => `<div class="wr${s.best ? " best" : ""}"><span>${s.best ? "⭐ " : ""}${esc(s.store)}</span><span>${money(s.sells)}</span><span>${esc(s.selling)}</span><b class="${s.profit < 0 ? "neg" : ""}">${money(s.profit)}</b></div>${s.note ? `<div class="m" style="padding:0 9px 6px;color:#b45309">⚠️ ${esc(s.note)}</div>` : ""}`).join("");
     const histTxt = hist.sold.length ? `sold ${hist.sold.length} before (${hist.sold.slice(0, 3).map((x) => esc(x.ch) + " " + money(x.price)).join(", ")})` : "never sold one";
     const onHand = hist.on_hand.length ? ` · ${hist.on_hand.length} on hand (${hist.on_hand.slice(0, 3).map((x) => esc(x.pd)).join(", ")})` : " · none on hand";
+    // v1.8 (2026-11-28, Papa Duck "can you design this a little more clearer" / "build now"): when the cloud sends a plan
+    //   (Safe / Realistic / Likely range, from the 169-textbook back-test), the headline is the REALISTIC profit, with a profit gauge,
+    //   three tiles and one plain sentence. BUY/PASS is the cloud's call, unchanged. No plan (older answer) -> the old layout.
+    const P = !mismatch && !notFound && r.plan && r.plan.realistic ? r.plan : null;
+    const why = P ? String(r.why || "").split(" · 🛡️")[0] : r.why;
+    const seaRow = (r.stores || []).find((s) => s.season), mon = seaRow && seaRow.season ? seaRow.season.month : "";
+    let planHtml = "";
+    if (P) {
+      const goal = Number(r.min_profit) || 20, lo = P.range ? P.range.lo.profit : null, hi = P.range ? P.range.hi.profit : null;
+      const vals = [P.safe.profit, P.realistic.profit, goal, lo, hi].filter((x) => x != null);
+      const min = Math.min(0, ...vals), max = Math.ceil(Math.max(...vals) * 1.12 / 5) * 5 || 5;
+      const pct = (x) => (((Math.max(min, Math.min(max, x)) - min) / (max - min)) * 100).toFixed(1) + "%";
+      const held = mon && P.realistic.months;
+      planHtml = `
+      <div class="gauge"><div class="gh"><b>Profit gauge</b><span class="m">${held ? `hold ~${P.realistic.months} months · season ${esc(mon)}` : "sell now"}</span></div>
+        <div class="gb"><div class="track"></div>
+          ${P.range ? `<div class="band" style="left:${pct(lo)};width:${(((hi - lo) / (max - min)) * 100).toFixed(1)}%"></div>` : ""}
+          <div class="goal" style="left:${pct(goal)}"></div><div class="gl" style="left:${pct(goal)}">your $${goal} goal</div>
+          <div class="dot safe" style="left:${pct(P.safe.profit)}"></div><div class="dot real" style="left:${pct(P.realistic.profit)}"></div>
+          <div class="ax" style="left:0">${money(min)}</div><div class="ax" style="right:0">${money(max)}</div></div>
+        <div class="key"><span><i class="k1"></i>Sell today</span><span><i class="k2"></i>Realistic</span>${P.range ? `<span><i class="k3"></i>Likely range</span>` : ""}</div></div>
+      <div class="tiles">
+        <div class="t3"><span class="tl">Sell today</span><b class="${P.safe.profit < 0 ? "neg" : ""}">${money(P.safe.profit)}</b><span class="ts">${esc(P.safe.store)} ${money(P.safe.sells)}</span><span class="tk ${P.safe.profit > 0 ? "ok" : "neg"}">${P.safe.profit > 0 ? "Sure thing" : "Loses money"}</span></div>
+        <div class="t3 hot"><span class="tl">Realistic${held ? ` (${esc(mon)})` : ""}</span><b class="${P.realistic.profit < 0 ? "neg" : ""}">${money(P.realistic.profit)}</b><span class="ts">sells ~${money(P.realistic.sells)}</span><span class="tk">Most likely</span></div>
+        <div class="t3"><span class="tl">Likely range</span>${P.range ? `<b class="sm">${money(lo)} – ${money(hi)}</b><span class="ts">middle half of real seasons</span>` : `<b class="sm">—</b><span class="ts">no season pattern</span>`}</div>
+      </div>
+      <p class="plain">${held
+        ? `Plan to list it in ${esc(mon)} at about ${money(P.realistic.sells)}. Duck Hunter tells you when; if ${esc(mon)} is slow, you still ${P.safe.profit > 0 ? `clear about ${money(P.safe.profit)}` : `lose about ${money(-P.safe.profit)}`}.`
+        : `Sells now for about ${money(P.safe.sells)}: ${P.safe.profit > 0 ? `about ${money(P.safe.profit)} profit if you list it right away` : "it costs more than it sells for"}.`}</p>`;
+    }
+    const sub = P ? (P.safe.profit > 0 ? "Low risk: makes money even if you sell today" : "Risky: loses money if you sell today") : "";
     box.innerHTML = frame(`
       ${tg ? `<div class="flag">${esc(tg)} — don't buy</div>` : ""}
-      <div class="verdict ${v}"><div><b class="v">${ic} ${v}</b><div style="font-size:12.5px">${esc(r.why)}</div></div>
-        <div class="pr">${r.best ? "Best profit" : "Profit"}<b>${r.best ? money(r.best.profit) : "—"}</b></div></div>
+      <div class="verdict ${v}"><div><b class="v">${ic} ${v}</b><div style="font-size:12.5px">${esc(sub || why)}</div>${P && sub ? `<div class="m" style="margin-top:2px">${esc(why)}</div>` : ""}</div>
+        ${P ? `<div class="pr">Realistic profit<b>${money(P.realistic.profit)}</b>${held0(P, mon)}</div>` : `<div class="pr">${r.best ? "Best profit" : "Profit"}<b>${r.best ? money(r.best.profit) : "—"}</b></div>`}</div>
+      ${planHtml}
       <div class="book">${amz.image ? `<img src="${esc(amz.image)}" alt="">` : ""}<div><div class="t">${esc(id.title || L.title)}</div>
         <div class="m">${esc([id.author, id.format, id.isbn ? "ISBN " + id.isbn : ""].filter(Boolean).join(" · "))}</div>
         ${r.id && r.id.method ? idBadge(r.id) : r.from_photos ? `<div class="m ok">📷 Read from the listing photos${id.isbn ? " · ISBN " + esc(id.isbn) : ""}</div>` : id.isbn ? `<div class="m ok">✓ Matched by ISBN${L.isbn ? "" : " (found from the title, double-check)"}</div>` : `<div class="m" style="color:#b45309">No ISBN — matched by title, double-check the edition</div>`}</div></div>
