@@ -1,0 +1,6 @@
+-- 2026-11-28 Papa Duck: "Better this should read the same as drafts" / "Should be no difference".
+-- Since 11/10 pipeline.quick_price_apply put the Quick check price into price_override, so 146 books listed at the scanner's price;
+-- 48 of them differed from the full Drafts check by more than $3 (both ways - Lone Ranger listed $19.99, Drafts said $69.99).
+-- Now the Quick check price is only noted (answers.qc_price, qc_checked 'compared - Drafts price used'); the full Drafts check
+-- (all photos, 40 sold counters) is the one price. Applied by an in-place edit of the function (price_override = s.list removed).
+-- Live listings already at the scanner price are NOT changed without his OK (27 are $4-$50 under the Drafts price).
