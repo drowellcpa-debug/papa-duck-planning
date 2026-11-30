@@ -968,9 +968,13 @@ function gwRender() {
 function alertCard(alerts = lpAlertsNoGw()) {
   if (!alerts.length) return "";
   // urgency levels (Papa Duck 2026-11-02): 🚨 URGENT · ⚠️ needs you (not urgent) · ℹ️ FYI · ✅ handled for you
-  const lvl = (k) => k === "urgent" ? 0 : (k === "issue" || k === "question") ? 1 : 2;
-  const urg = alerts.filter((a) => lvl(a.kind) === 0).length, need = alerts.filter((a) => lvl(a.kind) === 1).length, fyi = alerts.length - urg - need;
-  const look = (a) => lvl(a.kind) === 0 ? { b: "3px solid var(--red)", bg: "var(--red-bg)", tag: "🚨 URGENT · " }
+  // v94 (Papa Duck 2026-11-30): "time to list urgent needs to be separated from urgent messages" - 📚 Time to list (Vinted holds
+  //   ready to list) get their own green group and no longer count as 🚨 Urgent.
+  const isTTL = (a) => /^holdready:/.test(a.dedupe || "") || /^📚 Time to list/.test(a.title || "");
+  const lvl0 = (k) => k === "urgent" ? 0 : (k === "issue" || k === "question") ? 1 : 2;
+  const lvl = (k, a) => a && isTTL(a) ? 1.5 : lvl0(k);
+  const urg = alerts.filter((a) => lvl(a.kind, a) === 0).length, need = alerts.filter((a) => lvl(a.kind, a) === 1).length, fyi = alerts.length - urg - need;
+  const look = (a) => isTTL(a) ? { b: "2px solid var(--green)", bg: "var(--green-bg, transparent)", tag: "" } : lvl(a.kind) === 0 ? { b: "3px solid var(--red)", bg: "var(--red-bg)", tag: "🚨 URGENT · " }
     : lvl(a.kind) === 1 ? { b: "2px solid var(--yellow)", bg: "var(--yellow-bg)", tag: a.kind === "question" ? "❓ Needs you · " : "⚠️ Needs you · " }
     : { b: "1px solid var(--line)", bg: "transparent", tag: a.kind === "handled" ? "✅ Handled · " : "ℹ️ FYI · " };
   // v47 (Papa Duck 2026-11-08): "my inbox is getting too overwhelming" - grouped under icon headers with a count, minimized until tapped;
@@ -978,10 +982,11 @@ function alertCard(alerts = lpAlertsNoGw()) {
   const isMsg = (a) => /message/i.test(a.source || "") || /^(THEY ASKED|Answered )/.test(a.detail || a.title || "");
   // v60 (Papa Duck 2026-11-10): "can you add that to the buy zone add vinted and the email there" - 🟢 Vinted offer BUYs (with the email link) sit in Buy zone.
   // v48 (Papa Duck 2026-11-08): "keep buy zones on their own icon and show me how many in the header" + "make it Claude questions and claude todo's"
-  const grpOf = (a) => lvl(a.kind) === 0 ? "urgent" : (/bargain duck/i.test(a.source || "") || (a.source === "Vinted" && /^🟢/.test(a.title || ""))) ? "buy" : a.source === "Unrestrict" && a.kind !== "handled" ? "unrestrict" : isMsg(a) ? (a.kind === "handled" ? "answered" : "buyer")
+  const grpOf = (a) => isTTL(a) ? "timetolist" : lvl(a.kind) === 0 ? "urgent" : (/bargain duck/i.test(a.source || "") || (a.source === "Vinted" && /^🟢/.test(a.title || ""))) ? "buy" : a.source === "Unrestrict" && a.kind !== "handled" ? "unrestrict" : isMsg(a) ? (a.kind === "handled" ? "answered" : "buyer")
     : /^to-?do/i.test(a.source || "") ? "todo" : a.kind === "question" ? "claudeq" : lvl(a.kind) === 1 ? "need" : a.kind === "handled" ? "handled" : "fyi";
   const GROUPS = [
     ["urgent", "🚨", "Urgent", "var(--red)"],
+    ["timetolist", "📚", "Time to list (Vinted holds)", "var(--green)"],
     ["buy", "🦆", "Buy zone", "var(--green)"],
     ["buyer", "💬", "Buyer messages for you", "var(--yellow)"],
     ["unrestrict", "🔓", "Ask for unrestricted (Amazon)", "#232f3e"],
