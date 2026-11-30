@@ -1,0 +1,7 @@
+-- 2026-11-29 (applied as migration vinted_hold_cost_auto)
+-- Papa Duck: "this needs to be more streamlined, a bit confusing still".
+-- pipeline.drafts_hold_match() (BEFORE INSERT OR UPDATE OF ident on pipeline.drafts) already linked a scanned book to its
+-- Duck Hunter / Vinted hold by ISBN (holding -> Hold Shelf, ready -> list). Now it ALSO writes the hold's real cost and
+-- vendor "Vinted" into answers.station (where airtable-records reads Cost / Source), every time the draft is sent or re-sent.
+-- Why: PD-0353 Saxon Math Course 2 got the Station's remembered Vinted price $1.74; the real Vinted cost was $8.05.
+-- Fixed PD-0353 by re-firing the trigger (update ... set ident = ident).
