@@ -393,7 +393,7 @@ function render() {
     h += `<section class="card" aria-label="Night closed"><h2>✅ Night ${esc(n.night.replace(/-.*/, ""))} is closed · all cleared and listed</h2>
       <p style="margin:0">${n.pds.length} books, ${esc(n.pds[0])} to ${esc(n.pds[n.pds.length - 1])}. Every store sent, Airtable correct, live on the stores. The summary is saved in 🚀 Blast offs below.</p>
       <div class="row"><button class="ghost" id="startbtn">🚀 Start the next blast off</button><span class="muted" style="font-size:.9rem">or press 🚀 Blast off to Launch Pad in Drafts</span></div></section>`;
-    if (ntop) { ntop.innerHTML = h; h = ""; }   // 2026-11-29: tonight's blast off on top
+    if (ntop) ntop.innerHTML = "";   // 2026-11-29 "when the books are sent ... have the book ship up to the top again": closed night stays below To ship
     h += alertCard() + fbaTrackCard() + weekCard() + historyCard();
     box.innerHTML = h; wire(); return;
   }
@@ -401,7 +401,11 @@ function render() {
   // 4) send, one step at a time
   if (n.status === "ready_to_send") h += sendCard() + verifyCard();
   if (n.status === "dry_built") h += `<section class="card"><h2>Test run finished</h2><p style="margin:0">The test files were built and checked. Nothing was sent.</p></section>`;
-  if (ntop) { ntop.innerHTML = h; h = ""; }   // 2026-11-29: tonight's blast off (questions, build, send) on top, above To ship
+  // 2026-11-29: tonight's blast off (questions, build, send) sits on top, above To ship, while there is still something to send.
+  //   Papa Duck: "when the books are sent can you then have the book ship up to the top again" - once every send step is closed,
+  //   To ship is back on top and the finished night drops below it.
+  const sentAll = n.status === "ready_to_send" && (() => { const nj = nightJobs(); const ss = CH.filter(([c]) => nj[c].length).map(([c]) => jobState(nj[c])); return ss.length > 0 && ss.every((x) => x === "closed"); })();
+  if (ntop) { if (sentAll) ntop.innerHTML = ""; else { ntop.innerHTML = h; h = ""; } }
   h += alertCard() + fbaTrackCard() + weekCard() + historyCard();
   box.innerHTML = h;
   wire();
