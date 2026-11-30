@@ -1,0 +1,10 @@
+-- 2026-11-29 (applied as migration media_items_media_mail)
+-- Records, tapes, CDs, DVDs (sound/video recordings) ship USPS Media Mail, not Ground Advantage.
+-- 1) pipeline.is_media_item(pricing, ident): kind=item AND (media eBay category 29792/176984/176985/176983/176986/309/617/618/11232
+--    OR item_type ~* media OR type ~* cd|cassette|vinyl|record|vhs|dvd|8.track|audio)
+-- 2) launch_build_files: eBay Other 'ship_policy' = null for media (send worker falls back to Media Mail Calculated);
+--    Etsy 'shipping_profile_id' for media = book Media Mail profiles by weight (<=1 lb 311855277605, <=2 312059762493, <=5 311987833328, else 311987874784).
+--    (Patched in place with replace() on pg_get_functiondef; note the Etsy case needs "limit 1) end)) payload," - the last ")" closes jsonb_build_object.)
+-- 3) trigger pipeline.drafts_media_mail_text (before insert/update of pricing, ident): unbuilt media items get
+--    "Ships USPS Media Mail" in b2 and pricing.item.ship = "Media Mail Calculated · USPS Media Mail".
+-- Backfill: PD-3653 (the one unbuilt media item at the time).
