@@ -195,7 +195,7 @@ function wireBin(){
   if ($('whoswitch')) $('whoswitch').onclick = () => { ls.set(PASS_KEY, ''); passScreen('Type the PIN of the person sorting now.'); };
   const l = document.querySelector('.binbar .lbl'); if (l && binNo) { l.style.cursor = 'pointer'; l.onclick = ask; }
 }
-const PAGE_V = '2026-11-29a';   // must match version.json "sort"
+const PAGE_V = '2026-11-29b';   // must match version.json "sort"
 let vChecked = 0;
 async function checkVersion(){ if (Date.now() - vChecked < 120000) return; vChecked = Date.now();
   try { const v = await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json(); if (v && v.sort && v.sort !== PAGE_V) location.reload(); } catch(e){} }
@@ -301,6 +301,13 @@ async function decide(j){
   if (j.family && j.list != null && Number(j.list) < 7.99) { j.family = ''; v = 'GOODWILL'; try { if (j.pile_id) await api('pile', { id: j.pile_id, pile: 'GOODWILL' }); } catch(e){} }
   if (j.family) v = 'TOSS';
   if (v === 'CHECK') v = 'ASK';
+  // 2026-11-29 Papa Duck: "high value only on records, cds are fine" - a vinyl record under $19.99 goes to Goodwill (List it anyway still works)
+  const idt = j.ident || {};
+  const isRecord = idt.kind === 'item' && /vinyl|shellac|\blp\b|\brecords?\b|(33|45|78) ?(1\/3 )?rpm/i.test([idt.title, idt.item && idt.item.type, idt.search].join(' '))
+    && !/\bcds?\b|compact disc|cassette|8.track|dvd|vhs|record player|turntable/i.test([idt.title, idt.item && idt.item.type].join(' '));
+  if (isRecord && (v === 'LIST' || v === 'ASK') && !(Number(j.list) >= 19.99)) {
+    v = 'GOODWILL'; try { if (j.pile_id) await api('pile', { id: j.pile_id, pile: 'GOODWILL' }); } catch(e){}
+  }
   if (v === 'RETAKE') { home(`<div class="res RETAKE"><div class="bin">🔁 TRY AGAIN</div><div class="what">Couldn't tell which book this is.</div>
       <div>Scan the barcode, or take a photo of the <b>copyright page</b> (the page with the small print).</div>${j.pile_id ? listAnywayBtn() : ''}</div>`); wireListAnyway(j, title, null); return; }
   if (v === 'LIST') return showList(title);
@@ -337,7 +344,7 @@ async function decide(j){
   }
   const map = {
     SELL: ['🔵 SELL BACK', 'Put it in the SELL BACK box.'],
-    GOODWILL: ['⚪ GOODWILL', 'Put it in the GOODWILL box.'],
+    GOODWILL: ['⚪ GOODWILL', isRecord ? 'Record under $20 - we only keep high-value records. Put it in the GOODWILL box.' : 'Put it in the GOODWILL box.'],
     TOSS: ['🔴 SET ASIDE', j.family ? 'Not for our shop. Set it aside for Dad.' : 'Set it aside for Dad.'],
     ASK: ['🟡 ASK DAD', 'Put it in the ASK DAD box. Dad decides this one.'],
   }[v] || ['🟡 ASK DAD', 'Put it in the ASK DAD box.'];
