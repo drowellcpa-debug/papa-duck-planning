@@ -1,7 +1,8 @@
 // v36 (2026-11-29, Papa Duck "it needs to exclude international versions" - Human Anatomy & Physiology, GLOBAL Edition (9781292260853)
 //   came out BUY $32.99): "Global Edition", ISE / International Student Edition, Indian / Asian / Eastern Economy / Low Price editions and
 //   "not for sale in the USA / authorized for sale only in" now count as international (photo prompt + a text check on every path, including
-//   typed / barcode ISBNs). Overseas-publisher ISBNs (Pearson UK 978-1-292 / 978-0-273, India 978-81 / 978-93) get a check-the-copyright-page flag.
+//   typed / barcode ISBNs). Only TEXTBOOKS are passed ("international books are fine just textbooks I buy"); a Pearson UK ISBN
+//   (978-1-292 / 978-0-273) on a textbook gets a check-the-copyright-page flag.
 // v35 (2026-11-28, Papa Duck "Yes" - Reader's Digest Best Loved Books Vol 2/10 + Condensed Books went to Goodwill as "book club editions",
 //   and Vol 10 was priced $25.99 off a multi-volume LOT): Reader's Digest volumes are never a book club edition (price decides), and a
 //   single book is never compared against lots / bundles / multi-volume sets (the judge is told, and lot titles are dropped in code too).
@@ -108,6 +109,8 @@ async function claude(model: string, content: any, maxTokens = 1500): Promise<an
 }
 
 // v36: words that mark an international / overseas edition (Papa Duck never buys these)
+const INTL_STRONG_RX = /\b(global|indian|asian|south asian|eastern economy|low[- ]price)\s+edition\b|\binternational\s+student\s+ed/i;   // textbook-only names
+const TEXTBOOK_RX = /pearson|mcgraw|cengage|wiley|elsevier|wolters|lippincott|jones (&|and) bartlett|sage publ|macmillan learning|bedford|norton|oxford university|cambridge university|prentice|addison|thomson|brooks.?cole|south-western|delmar|mosby|saunders|f\.? ?a\.? davis|goodheart|openstax|textbook|student edition|\b\d{1,2}(st|nd|rd|th)\s+ed/i;
 const INTL_RX = /\b(international|global|indian|asian|south asian|eastern economy|low[- ]price|overseas)\s+(student\s+)?edition\b|\binternational\s+student\s+ed|not for sale in the (usa|u\.s\.a?\.?|united states|us)\b|(authori[sz]ed|licensed) for sale only in|for sale (only )?(in|outside) (india|asia|south asia)/i;
 const ID_PROMPT = `You are Papa Duck's book scout. He is standing in a store holding this book and needs to know what it is. Read the photo (cover, spine, copyright page or barcode — whatever is shown). Never invent a detail you cannot read; leave it blank.
 
@@ -653,10 +656,13 @@ const handle = async (req: Request) => {
       const isRD = /reader'?s digest/i.test([ident.title, ident.publisher, ident.subject, ident.search].join(" "));
       if (ident.book_club && !isRD) hard.push("Book club edition");
       // v36: international / Global editions caught from the words on every path (photo, typed ISBN, barcode), not only the photo read
+      //   Papa Duck: "international books are fine just textbooks I buy" - only TEXTBOOKS are passed. Global / ISE / Indian / Eastern Economy
+      //   editions are textbook-only by nature; any other "International Edition" / "Not for sale in the USA" counts only on a textbook.
       const intlTxt = [ident.title, ident.edition, ident.subject, ident.search, ident.publisher].join(" ");
-      if (INTL_RX.test(intlTxt) || /\bISE\b/.test(String(ident.title || ""))) ident.international_edition = true;
-      if (ident.international_edition) hard.push("International / Global edition — not for US resale");
-      else if (/^97(81292|80273|881|893)/.test(String(ident.isbn || "").replace(/\D/g, ""))) flags.push("⚠️ ISBN is from an overseas publisher — check the copyright page for Global / International Edition");
+      const isText = TEXTBOOK_RX.test([ident.title, ident.edition, ident.subject, ident.publisher].join(" "));
+      const intlStrong = INTL_STRONG_RX.test(intlTxt) || /\bISE\b/.test(String(ident.title || ""));
+      if (intlStrong || (isText && (ident.international_edition || INTL_RX.test(intlTxt)))) hard.push("International / Global textbook — not for US resale");
+      else if (isText && /^97(81292|80273)/.test(String(ident.isbn || "").replace(/\D/g, ""))) flags.push("⚠️ Pearson UK ISBN — check the copyright page for Global / International Edition");
       // v28 (2026-11-26): "College Accounting Theory/Practice" (1960s McGraw-Hill) was sent to Goodwill as a custom edition just for the word College -
       //   only honor the flag when the book's own text says custom or names a course/school
       if (ident.college_custom && /custom|prepared (exclusively )?for|course|university|\bcollege of\b|community college/i.test([ident.title, ident.edition, ident.publisher, ident.subject].join(" ").replace(/^college\s/i, ""))) hard.push("Custom college edition");

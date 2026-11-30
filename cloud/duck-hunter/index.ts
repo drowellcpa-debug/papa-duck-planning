@@ -1,5 +1,6 @@
 // v21 (2026-11-29, Papa Duck "it needs to exclude international versions"): the scanner now marks Global / International / ISE editions
-//   (scout v36); Duck Hunter also checks the listing's own title and Amazon's title, so "Global Edition" on Vinted is a 🔴 PASS.
+//   (scout v36); Duck Hunter also checks the listing's own title, Amazon's title and the cover, so a Global Edition textbook on Vinted
+//   is a 🔴 PASS. Only textbooks ("international books are fine just textbooks I buy").
 // Papa Duck — Edge Function "duck-hunter" v1 (2026-11-17). The cloud half of the 🦆 Duck Hunter Chrome extension.
 // Papa Duck: "can you look at what this app does with vinted and see if we can do that ourselves" (BookMine Hunter, $59.99/mo),
 //   "I would also like to add sell on ebay as well, because as long as it sells somewhere I dont want to throw that away", "yes build it".
@@ -535,11 +536,14 @@ Deno.serve(async (req) => {
     if (best) best.best = true;
     const hard = [...(base.hard || [])];
     if (base.ident.tgatb && !hard.some((h: string) => /Good and the Beautiful/.test(h))) hard.unshift("🚨 The Good and the Beautiful — never list");
-    // v21: international / Global editions are never bought (the seller's title, Amazon's title, the edition read from the cover)
-    const intlTxt = [title, String(b.desc || "").slice(0, 1500), base.ident.title, base.ident.edition, base.amazon?.title].join(" ");
-    if (!hard.some((h: string) => /International/i.test(h)) && (cover?.international === true ||
-        /\b(international|global|indian|asian|south asian|eastern economy|low[- ]price|overseas)\s+(student\s+)?edition\b|\binternational\s+student\s+ed|not for sale in the (usa|u\.s\.a?\.?|united states|us)\b|(authori[sz]ed|licensed) for sale only in/i.test(intlTxt) || /\bISE\b/.test(String(title) + " " + String(base.ident.title || ""))))
-      hard.unshift("International / Global edition — not for US resale");
+    // v21: international / Global TEXTBOOKS are never bought ("international books are fine just textbooks I buy"). Global / ISE / Indian /
+    //   Eastern Economy are textbook-only names; any other "International Edition" / "Not for sale in the USA" counts only on a textbook.
+    //   (The seller's description is not read here - "NOT the international edition" would trip it.)
+    const intlTxt = [title, base.ident.title, base.ident.edition, base.amazon?.title].join(" ");
+    const isText = /pearson|mcgraw|cengage|wiley|elsevier|wolters|lippincott|jones (&|and) bartlett|sage publ|macmillan learning|bedford|norton|oxford university|cambridge university|prentice|addison|thomson|brooks.?cole|south-western|delmar|mosby|saunders|f\.? ?a\.? davis|goodheart|openstax|textbook|student edition|\b\d{1,2}(st|nd|rd|th)\s+ed/i.test([intlTxt, base.ident.publisher].join(" "));
+    const intlStrong = /\b(global|indian|asian|south asian|eastern economy|low[- ]price)\s+edition\b|\binternational\s+student\s+ed/i.test(intlTxt) || /\bISE\b/.test(String(title) + " " + String(base.ident.title || ""));
+    const intlWord = cover?.international === true || /\binternational\s+edition\b|not for sale in the (usa|u\.s\.a?\.?|united states|us)\b|(authori[sz]ed|licensed) for sale only in/i.test(intlTxt);
+    if (!hard.some((h: string) => /International/i.test(h)) && (intlStrong || (isText && intlWord))) hard.unshift("International / Global textbook — not for US resale");
     const [mp] = await sql`select value from pipeline.config where key = 'hunter_min_profit'`;
     const minP = Number(mp?.value) || 20;
     let verdict = "PASS", why = "";
