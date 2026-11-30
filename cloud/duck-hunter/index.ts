@@ -1,3 +1,5 @@
+// v21 (2026-11-29, Papa Duck "it needs to exclude international versions"): the scanner now marks Global / International / ISE editions
+//   (scout v36); Duck Hunter also checks the listing's own title and Amazon's title, so "Global Edition" on Vinted is a 🔴 PASS.
 // Papa Duck — Edge Function "duck-hunter" v1 (2026-11-17). The cloud half of the 🦆 Duck Hunter Chrome extension.
 // Papa Duck: "can you look at what this app does with vinted and see if we can do that ourselves" (BookMine Hunter, $59.99/mo),
 //   "I would also like to add sell on ebay as well, because as long as it sells somewhere I dont want to throw that away", "yes build it".
@@ -344,7 +346,8 @@ Rules:
 - edition: e.g. "5th edition" only if the photos show it.
 - is_book: false if this is not a book.
 - tgatb: true only if it is The Good and the Beautiful / Jenny Phillips material.
-Answer ONLY JSON: {"is_book":true,"title":"","author":"","author_from_seller":false,"edition":"","year":"","format":"Paperback | Hardcover | Spiral | Other","isbn_seen":"","isbn_clear":true,"tgatb":false,"confidence":"high | medium | low"}`;
+- international: true only if a photo shows "International Edition", "Global Edition", "International Student Edition"/"ISE", an Indian/Asian/Eastern Economy edition, or "Not for sale in the USA" / "Authorized for sale only in".
+Answer ONLY JSON: {"is_book":true,"title":"","author":"","author_from_seller":false,"edition":"","year":"","format":"Paperback | Hardcover | Spiral | Other","isbn_seen":"","isbn_clear":true,"tgatb":false,"international":false,"confidence":"high | medium | low"}`;
   for (let a = 1; a <= 2; a++) {
     const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(45000),
       headers: { "x-api-key": Deno.env.get("ANTHROPIC_API_KEY")!, "anthropic-version": "2023-06-01", "content-type": "application/json" },
@@ -532,6 +535,11 @@ Deno.serve(async (req) => {
     if (best) best.best = true;
     const hard = [...(base.hard || [])];
     if (base.ident.tgatb && !hard.some((h: string) => /Good and the Beautiful/.test(h))) hard.unshift("🚨 The Good and the Beautiful — never list");
+    // v21: international / Global editions are never bought (the seller's title, Amazon's title, the edition read from the cover)
+    const intlTxt = [title, String(b.desc || "").slice(0, 1500), base.ident.title, base.ident.edition, base.amazon?.title].join(" ");
+    if (!hard.some((h: string) => /International/i.test(h)) && (cover?.international === true ||
+        /\b(international|global|indian|asian|south asian|eastern economy|low[- ]price|overseas)\s+(student\s+)?edition\b|\binternational\s+student\s+ed|not for sale in the (usa|u\.s\.a?\.?|united states|us)\b|(authori[sz]ed|licensed) for sale only in/i.test(intlTxt) || /\bISE\b/.test(String(title) + " " + String(base.ident.title || ""))))
+      hard.unshift("International / Global edition — not for US resale");
     const [mp] = await sql`select value from pipeline.config where key = 'hunter_min_profit'`;
     const minP = Number(mp?.value) || 20;
     let verdict = "PASS", why = "";

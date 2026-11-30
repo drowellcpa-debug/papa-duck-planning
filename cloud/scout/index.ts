@@ -1,3 +1,7 @@
+// v36 (2026-11-29, Papa Duck "it needs to exclude international versions" - Human Anatomy & Physiology, GLOBAL Edition (9781292260853)
+//   came out BUY $32.99): "Global Edition", ISE / International Student Edition, Indian / Asian / Eastern Economy / Low Price editions and
+//   "not for sale in the USA / authorized for sale only in" now count as international (photo prompt + a text check on every path, including
+//   typed / barcode ISBNs). Overseas-publisher ISBNs (Pearson UK 978-1-292 / 978-0-273, India 978-81 / 978-93) get a check-the-copyright-page flag.
 // v35 (2026-11-28, Papa Duck "Yes" - Reader's Digest Best Loved Books Vol 2/10 + Condensed Books went to Goodwill as "book club editions",
 //   and Vol 10 was priced $25.99 off a multi-volume LOT): Reader's Digest volumes are never a book club edition (price decides), and a
 //   single book is never compared against lots / bundles / multi-volume sets (the judge is told, and lot titles are dropped in code too).
@@ -103,6 +107,8 @@ async function claude(model: string, content: any, maxTokens = 1500): Promise<an
   throw new Error("Claude call failed: " + last);
 }
 
+// v36: words that mark an international / overseas edition (Papa Duck never buys these)
+const INTL_RX = /\b(international|global|indian|asian|south asian|eastern economy|low[- ]price|overseas)\s+(student\s+)?edition\b|\binternational\s+student\s+ed|not for sale in the (usa|u\.s\.a?\.?|united states|us)\b|(authori[sz]ed|licensed) for sale only in|for sale (only )?(in|outside) (india|asia|south asia)/i;
 const ID_PROMPT = `You are Papa Duck's book scout. He is standing in a store holding this book and needs to know what it is. Read the photo (cover, spine, copyright page or barcode — whatever is shown). Never invent a detail you cannot read; leave it blank.
 
 READ THE PAGE FOR WHAT IT IS:
@@ -115,7 +121,7 @@ Also check for his instant-pass red flags and set each true only if you can actu
 - self_printed: looks photocopied, home-printed or home-bound from a PDF
 - ex_library: library stickers, stamps, call-number labels, card pockets, barcodes, Mylar wrap
 - book_club: book club edition (no price on jacket, "Book Club Edition", small blind-stamp). Reader's Digest volumes (Condensed Books, Best Loved Books for Young Readers, Reader's Digest anthologies) are NOT book club editions - they are Reader's Digest's own original editions: book_club false.
-- international_edition: "International Edition", "Not for sale in the USA"
+- international_edition: "International Edition", "Global Edition", "International Student Edition" / "ISE", Indian / Asian / Eastern Economy / Low Price edition, "Not for sale in the USA", "Authorized for sale only in <country>"
 - college_custom: Pearson / McGraw-Hill custom or college-specific edition. Only true when the book itself SAYS so: "Custom Edition", "Custom Edition for <school>", or a named school/course printed on the cover or copyright page. A title that merely contains the word "College" (College Accounting, College Algebra, College Physics) is a normal textbook - NOT custom.
 - imagination_library: Dolly Parton Imagination Library seal
 - occult: occult / witchcraft / tarot subject
@@ -646,7 +652,11 @@ const handle = async (req: Request) => {
       // v35: Reader's Digest volumes are their own original edition, never a "book club edition" - price decides
       const isRD = /reader'?s digest/i.test([ident.title, ident.publisher, ident.subject, ident.search].join(" "));
       if (ident.book_club && !isRD) hard.push("Book club edition");
-      if (ident.international_edition) hard.push("International edition");
+      // v36: international / Global editions caught from the words on every path (photo, typed ISBN, barcode), not only the photo read
+      const intlTxt = [ident.title, ident.edition, ident.subject, ident.search, ident.publisher].join(" ");
+      if (INTL_RX.test(intlTxt) || /\bISE\b/.test(String(ident.title || ""))) ident.international_edition = true;
+      if (ident.international_edition) hard.push("International / Global edition — not for US resale");
+      else if (/^97(81292|80273|881|893)/.test(String(ident.isbn || "").replace(/\D/g, ""))) flags.push("⚠️ ISBN is from an overseas publisher — check the copyright page for Global / International Edition");
       // v28 (2026-11-26): "College Accounting Theory/Practice" (1960s McGraw-Hill) was sent to Goodwill as a custom edition just for the word College -
       //   only honor the flag when the book's own text says custom or names a course/school
       if (ident.college_custom && /custom|prepared (exclusively )?for|course|university|\bcollege of\b|community college/i.test([ident.title, ident.edition, ident.publisher, ident.subject].join(" ").replace(/^college\s/i, ""))) hard.push("Custom college edition");
