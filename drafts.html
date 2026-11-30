@@ -789,7 +789,7 @@ function missingFor(d){
   if (!audOf(d)) out.push("Family-friendly check (runs on its own, about a minute)");
   else if (audNeedsOk(d)) out.push("Your OK on the ⚠️ family-friendly flag (OK to list, or Don't list)");
   const pd = normPd(m.pd);
-  if (!/^PD-\d{4}[A-Z]?$/.test(pd)) out.push("PD number");
+  if (!/^PD-\d{4,5}[A-Z]?$/.test(pd)) out.push("PD number");   // 2026-11-30: PD-10000+ printed labels
   else if (d.status === "drafted" && normPd((edits[d.id] || {}).pd2 || "") !== pd) out.push((edits[d.id] || {}).pd2 ? "The two PD numbers don't match — check the label" : "Type the PD number a second time to confirm");
   if (!(Number(m.weight_lb) > 0)) out.push("Weight");
   const ov = (edits[d.id] || {}).price_override !== undefined ? (edits[d.id] || {}).price_override : d.price_override;
@@ -800,7 +800,7 @@ function missingFor(d){
 function normPd(v){
   let s = String(v || "").toUpperCase().replace(/\s+/g, "");
   s = s.replace(/^PD-?(?=\d)/, "");   // 2026-10-31: "PD-161" and "161" are the same number (3-digit non-book PDs never matched)
-  if (/^\d{3,4}[A-Z]?$/.test(s)) { const L = (s.match(/[A-Z]$/) || [""])[0]; s = "PD-" + s.replace(/[A-Z]$/, "").padStart(4, "0") + L; }
+  if (/^\d{3,5}[A-Z]?$/.test(s)) { const L = (s.match(/[A-Z]$/) || [""])[0]; s = "PD-" + s.replace(/[A-Z]$/, "").padStart(4, "0") + L; }
   if (/^PD\d/.test(s)) s = "PD-" + s.slice(2);
   return s;
 }

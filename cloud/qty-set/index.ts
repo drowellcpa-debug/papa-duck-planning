@@ -10,6 +10,7 @@
 //   Etsy ListingID), also sets the AbeBooks count (abe-qty), and writes the result back to pipeline.qty_adds row "job".
 // v6 (2026-11-22, "the ability for me to change the titel myself if I want to right here" ... "these changes effect everything not just
 //   the airtable"): {"pd","title":"...","job"?} renames the book EVERYWHERE: eBay title (80 max), Etsy title, AbeBooks (abe-qty v6), Airtable, draft.
+// v7 (2026-11-30): PD numbers can be 4 or 5 digits (printed labels start at PD-10000).
 // Uses the same store lock as sales-cloud (7342001) so it never collides with the Etsy token rotation.
 import postgres from "npm:postgres@3.4.4";
 import { XMLParser } from "npm:fast-xml-parser@4";
@@ -46,8 +47,8 @@ Deno.serve(async (req) => {
     const price = b.price == null ? 0 : Math.round(Number(b.price) * 100) / 100;
     const title = String(b.title || "").replace(/\s+/g, " ").trim().slice(0, 200);
     const auto = price ? Math.min(r50(price * 0.8), price - 0.5) : 0, mn = price ? Math.min(r50(price * 0.65), auto) : 0;
-    const rename = /^PD-\d{4}[A-Z]?$/.test(pd) && title.length >= 3 && !qty && !price && !add;
-    if (!rename && (!/^PD-\d{4}[A-Z]?$/.test(pd) || (!qty && !price && !(add > 0 && add <= 500)) || (qty && !(qty >= 1 && qty <= 999)) || (price && !(price >= 6.99 && price <= 5000))))
+    const rename = /^PD-\d{4,5}[A-Z]?$/.test(pd) && title.length >= 3 && !qty && !price && !add;
+    if (!rename && (!/^PD-\d{4,5}[A-Z]?$/.test(pd) || (!qty && !price && !(add > 0 && add <= 500)) || (qty && !(qty >= 1 && qty <= 999)) || (price && !(price >= 6.99 && price <= 5000))))
       return json({ error: "need pd like PD-0164 and qty 1-999 and/or price 6.99-5000, or a title" }, 400);
     for (let a = 0; a < 20 && !locked; a++) { locked = (await sql`select pg_try_advisory_lock(7342001) as ok`)[0].ok; if (!locked) await sleep(3000); }
     if (!locked) { if (job) await sql`update pipeline.qty_adds set status = 'problem', result = '{"ok":false,"error":"the store worker was busy - try again in a minute"}'::jsonb, done_at = now() where id = ${job}`; return json({ ok: false, error: "the store worker is busy - try again in a minute" }, 409); }

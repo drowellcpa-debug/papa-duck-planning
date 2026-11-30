@@ -612,6 +612,7 @@
     <div>
       <label style="color:var(--media)">💿 Next NEW CD / record label — 5000+ (auto-advances)</label>
       <input type="text" id="medialabel" placeholder="PD-5000">
+      <input type="hidden" id="labellabel"><!-- 2026-11-30: 🏷️ printed-label pool, PD-10000+ (numbers come from the cloud label counter) -->
       <div class="savenote" id="medialabelnote"></div>
       <div id="medialockhint" style="font-size:0.9em;color:var(--warn);margin-top:2px;min-height:1.1em"></div>
     </div>
@@ -1149,7 +1150,7 @@
 </div>
 <script>
 const $ = id => document.getElementById(id);
-const LS = { key:'pdApiKey', anth:'pdAnthropicKey', cldcloud:'pdCldCloud', cldpreset:'pdCldPreset', label:'pdBookLabel', batch:'pdBatchLabel', media:'pdMediaLabel', hist:'pdHistory', sold:'pdSoldHistory', undo:'pdLabelUndo', pool:'pdPoolChoice', archlog:'pdArchiveLog', vendors:'pdVendors', vendorPick:'pdVendorPick', host:'pdPhotoHost' };
+const LS = { key:'pdApiKey', anth:'pdAnthropicKey', cldcloud:'pdCldCloud', cldpreset:'pdCldPreset', label:'pdBookLabel', batch:'pdBatchLabel', media:'pdMediaLabel', lab10k:'pdPrintedLabel', hist:'pdHistory', sold:'pdSoldHistory', undo:'pdLabelUndo', pool:'pdPoolChoice', archlog:'pdArchiveLog', vendors:'pdVendors', vendorPick:'pdVendorPick', host:'pdPhotoHost' };
 
 let coverFile = null;
 let extraFiles = [];
@@ -1573,8 +1574,8 @@ let poolChoice = 'single';
 function isBatchMode(){ return !isOverride() && poolChoice === 'batch'; }
 function isMediaMode(){ return !isOverride() && poolChoice === 'media'; }
 function currentMode(){ return isOverride() ? 'override' : poolChoice; }
-const POOL_FIELD = { single:'booklabel', batch:'batchlabel', media:'medialabel' };
-const POOL_LSKEY = { single:LS.label,   batch:LS.batch,      media:LS.media };
+const POOL_FIELD = { single:'booklabel', batch:'batchlabel', media:'medialabel', label:'labellabel' };
+const POOL_LSKEY = { single:LS.label,   batch:LS.batch,      media:LS.media, label:LS.lab10k };
 const POOL_NAME  = { single:'single',   batch:'BATCH',       media:'CD/RECORD' };
 let lastActiveMode = null;
 
@@ -2459,7 +2460,9 @@ function targetPdDigits(){
    counter jumps to the sticker, and New Book carries on from there. Quantity never moves it.
    ============================================================ */
 function stickerDigits(){ return ($('pdconfirm').value || '').trim().replace(/^PD-?/i,'').replace(/\D/g,''); }
-function poolForNumber(n){ return n < 500 ? 'batch' : (n >= 5000 ? 'media' : 'single'); }
+/* 2026-11-30 Papa Duck ("can it go to the 10000"): PD-10000+ = 🏷️ printed labels from the garage label printer. Their own pool,
+   so a printed number never moves the single / batch / CD counters, and no big-jump check (the cloud hands them out). */
+function poolForNumber(n){ return n >= 10000 ? 'label' : n < 500 ? 'batch' : (n >= 5000 ? 'media' : 'single'); }
 /* v59 - BIG-JUMP SAFETY. Papa Duck, 2026-10-19: one sticker typo moved the counter PD-3353 -> PD-3554
    and seven drafts went out 200 numbers high. "yes always add a safety." A sticker more than
    JUMP_LIMIT away from that pool's counter is NOT adopted and Upload stays locked until he taps Yes. */
@@ -2469,6 +2472,7 @@ function stickerJump(){
   if (isOverride()) return null;
   const d = stickerDigits(); if (!d) return null;
   const n = parseInt(d, 10); if (!isFinite(n) || n < 1) return null;
+  if (n >= 10000) return null;   /* printed label - no big-jump check */
   const lbl = 'PD-' + String(n).padStart(4, '0');
   const f = $(POOL_FIELD[poolForNumber(n)]); if (!f) return null;
   const cur = (f.value || '').trim();
@@ -2535,7 +2539,7 @@ function updatePdMatch(){
     else {
       const n = parseInt(d, 10), lbl = 'PD-' + String(n).padStart(4, '0');
       const same = (lbl === activeLabel());
-      const pn = { single:'📗 single', batch:'📦 batch', media:'💿 CD / record' }[poolForNumber(n)];
+      const pn = { single:'📗 single', batch:'📦 batch', media:'💿 CD / record', label:'🏷️ printed label' }[poolForNumber(n)];
       note.innerHTML = same
         ? '<span style="color:var(--ok)">✓ ' + lbl + ' — your sticker (' + pn + ')</span>'
         : '<span style="color:#2f6396">✏️ Using YOUR sticker: <b>' + lbl + '</b> (' + pn + ') — the counter will jump to it</span>';

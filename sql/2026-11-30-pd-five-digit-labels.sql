@@ -1,0 +1,7 @@
+-- 2026-11-30 (applied as migration pd_five_digit_labels). Papa Duck: "can it go to the 10000" - printed PD labels start at PD-10000.
+-- DB: ui_save (typed 3-5 digits, no lpad truncation, send check ^PD-\d{4,5}), fba_send (^PD-\d{4,5}),
+--     launch_gaps (^PD-[0-9]{4,5}$, new series ('labels', 10000, 99999), lpad widths greatest(4, length)), pd_prescan (lpad width).
+-- Edge: airtable-records v3 (/^PD-\d{4,5}[A-Z]?$/), qty-set v7 (same). station-intake already accepted \d{3,5}.
+-- Pages: drafts.html (PD check + typed 3-5 digits), station.html (pool 'label' for 10000+: hidden #labellabel counter, no big-jump check).
+-- Not changed (old-book only): title-clean (local copy widened, not redeployed), fba-inbound refused-PD parser (PD-\d{4}).
+-- Still to test with the printer: a PD-10000 draft through a DRY blast off (eBay/Abe/Etsy/Amazon names, Airtable, sales match).

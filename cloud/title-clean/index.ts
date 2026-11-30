@@ -46,7 +46,7 @@ Deno.serve(async (req) => {
     if (req.headers.get("x-backup-secret") !== cfg?.value) return json({ error: "not allowed" }, 403);
     const b = await req.json().catch(() => ({}));
     const pd = String(b.pd || "").toUpperCase(), dry = !!b.dry; job = Math.floor(Number(b.job || 0));
-    if (!/^PD-\d{4}[A-Z]?$/.test(pd)) return json({ ok: false, error: "need pd" }, 400);
+    if (!/^PD-\d{4,5}[A-Z]?$/.test(pd)) return json({ ok: false, error: "need pd" }, 400);
     const clean = async (t: string) => String((await sql`select pipeline.strip_batch_words(${t}, true) as c`)[0]?.c || t);
     for (let a = 0; a < 20 && !locked; a++) { locked = (await sql`select pg_try_advisory_lock(7342001) as ok`)[0].ok; if (!locked) await sleep(3000); }
     if (!locked) throw new Error("the store worker is busy - try again in a minute");
