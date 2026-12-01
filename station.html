@@ -537,7 +537,7 @@
 </head>
 <body>
 <div id="gwbar" style="display:none;position:sticky;top:0;z-index:999;background:#c0392b;color:#fff;padding:10px 14px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.3)"></div>
-<h1>🦆 Papa Duck Book Station v63 ⚡ Direct</h1>
+<h1>🦆 Papa Duck Book Station v64 ⚡ Direct</h1>
 <!-- v63 (2026-11-26): typing the sticker number shows what it was pre-scanned as (tags fall off in the bin). -->
 <!-- v62 (2026-11-26): the bin list is the outstanding bins from Drafts (+ Office Hold and New), each with how many are left to photograph. -->
 <!-- v61 (2026-11-09): QUICK CHECK — first thing, before any photos. Papa Duck: "it will need to be a top of the book station app so It is the first thing I do"
@@ -943,6 +943,13 @@
       <button type="button" class="sizebtn" id="sztb"  data-wt="5">📘 College textbook<small>3–5 lb → 5 lb</small></button>
       <button type="button" class="sizebtn" id="szbig" data-wt="">📦 Larger than a college textbook<small>weigh it + measure the box</small></button>
       <button type="button" class="sizebtn" id="szmedia" data-wt="1" style="display:none">💿 CD / DVD / media<small>~1 lb — change it below if heavier</small></button>
+    </div>
+    <div id="tbcdwrap" style="display:none;margin:6px 0 4px;padding:8px 10px;border:2px solid #e0b84a;border-radius:8px;background:#fff8e1">
+      <div style="font-weight:700;margin-bottom:4px">💿 Is a CD, DVD or access code included with this textbook?</div>
+      <div class="sizebtns" style="margin:0">
+        <button type="button" class="sizebtn" id="tbcdno">❌ No — nothing included</button>
+        <button type="button" class="sizebtn" id="tbcdyes">✅ Yes — it's in the book</button>
+      </div>
     </div>
 
     <div class="row" style="margin-top:2px;gap:18px">
@@ -2408,8 +2415,19 @@ const SIZE_CLASSES = {
 };
 const BOOK_SIZES = ['szpb','szhc','sztb','szbig'];
 let sizeClass = null;
+let tbCD = '';   /* textbook CD / access code answer: 'yes' | 'no' | '' */
+function setTbCD(v){
+  tbCD = v;
+  $('tbcdyes').classList.toggle('on', v === 'yes');
+  $('tbcdno').classList.toggle('on', v === 'no');
+  refreshUploadGate();
+}
+$('tbcdyes').addEventListener('click', ()=> setTbCD('yes'));
+$('tbcdno').addEventListener('click', ()=> setTbCD('no'));
 function selectSize(id){
   sizeClass = id;
+  $('tbcdwrap').style.display = (id === 'sztb') ? 'block' : 'none';
+  if (id !== 'sztb') setTbCD('');
   Object.keys(SIZE_CLASSES).forEach(k => $(k).classList.toggle('on', k === id));
   const isBig = (id === 'szbig');
   $('wtwrap').style.display = 'flex';
@@ -2425,6 +2443,7 @@ function selectSize(id){
 Object.keys(SIZE_CLASSES).forEach(k => $(k).addEventListener('click', ()=> selectSize(k)));
 function resetSizePicker(){
   sizeClass = null;
+  $('tbcdwrap').style.display = 'none'; setTbCD('');
   if (!$('cdtoggle').checked){ BOOK_SIZES.forEach(function(k){ $(k).style.display = ''; }); $('szmedia').style.display = 'none'; }
   Object.keys(SIZE_CLASSES).forEach(k => $(k).classList.remove('on'));
   $('wtwrap').style.display = 'none';
@@ -2441,6 +2460,7 @@ function bigData(){
   return {
     cls: SIZE_CLASSES[sizeClass].name,
     big: sizeClass === 'szbig',
+    cd: sizeClass === 'sztb' ? tbCD : '',
     wt: n($('bigweight').value),
     l:  n($('biglen').value),
     w:  n($('bigwid').value),
@@ -2621,10 +2641,11 @@ function refreshUploadGate(){
   const big = bigData();
   const hasWeight = !!(big && big.wt);
   const dimsOk = !big || !big.big || (big.l && big.w && big.h);
+  const cdOk = !big || sizeClass !== 'sztb' || !!tbCD;
   updatePhotoNote();
   if (bookUploaded){ $('uploadbtn').disabled = true; syncTopButtons(); return; }
   const poolOk = (poolMismatch() !== 'singlehigh') || poolForced();   /* v51: batch on Qty 1-2 is allowed */
-  $('uploadbtn').disabled = !(hasWeight && dimsOk && pdConfirmed() && photosOk() && poolOk);
+  $('uploadbtn').disabled = !(hasWeight && dimsOk && cdOk && pdConfirmed() && photosOk() && poolOk);
   syncTopButtons();
 }
 ['biglen','bigwid','bighgt'].forEach(id => $(id).addEventListener('input', refreshUploadGate));
@@ -3422,6 +3443,8 @@ function stationTell(item){
   } else if (item.set) L.push('- This is a multi-book set' + (item.setCount ? ' of ' + item.setCount : '') + '.');
   if (item.media) L.push('- Item type: ' + (item.mediaType ? item.mediaType + ' (media)' : 'CD / DVD / media') + (item.mediaExtra ? ', with a non-media item: ' + item.mediaExtra : '') + '.');
   if (item.game) L.push('- Item type: game / non-book item.');
+  if (item.big && item.big.cd === 'yes') L.push('- 💿 TEXTBOOK CD/ACCESS CODE: INCLUDED — a CD, DVD or access code comes with this book (not verified or tested).');
+  else if (item.big && item.big.cd === 'no') L.push('- 💿 TEXTBOOK CD/ACCESS CODE: NONE — no CD, DVD or access code is included.');
   if (item.blur) L.push('- A name or address in the photos has been blurred: say in Block 1 AND Block 2 that it was obscured for the prior owner\'s privacy, and never print the name.');
   if (item.notes && item.notes.trim()) L.push('- His notes: ' + item.notes.trim());
   if (item.amazon) L.push('- Channel: Amazon only' + (item.amzPrice ? ', already listed at $' + item.amzPrice : '') + '.');
