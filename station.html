@@ -537,7 +537,7 @@
 </head>
 <body>
 <div id="gwbar" style="display:none;position:sticky;top:0;z-index:999;background:#c0392b;color:#fff;padding:10px 14px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.3)"></div>
-<h1>🦆 Papa Duck Book Station v64 ⚡ Direct</h1>
+<h1>🦆 Papa Duck Book Station v65 ⚡ Direct</h1>
 <!-- v63 (2026-11-26): typing the sticker number shows what it was pre-scanned as (tags fall off in the bin). -->
 <!-- v62 (2026-11-26): the bin list is the outstanding bins from Drafts (+ Office Hold and New), each with how many are left to photograph. -->
 <!-- v61 (2026-11-09): QUICK CHECK — first thing, before any photos. Papa Duck: "it will need to be a top of the book station app so It is the first thing I do"
@@ -2591,9 +2591,43 @@ function prescanShow(){
       el.innerHTML = '<div style="border:2px solid #1f7791;background:#eef7fb;border-radius:8px;padding:6px 8px;font-size:.95em">' +
         '🏷️ <b>' + r.pd + '</b> was pre-scanned as:<div style="font-weight:800;font-size:1.05em;margin:2px 0">' + qcEsc(r.title || '(no title)') + '</div>' +
         (r.bin ? 'Bin ' + r.bin + ' · ' : '') + (pile && pile !== 'LIST' ? '<b style="color:var(--err)">sorted to ' + qcEsc(pile) + '</b> · ' : '') +
-        '<b>Is this the book in your hand?</b> If not, the tag may have fallen off another book.</div>';
+        '<b>Is this the book in your hand?</b> If not, the tag may have fallen off another book.' +
+        notListRow(r, pile) + '</div>';
+      wireNotList(r, d);
     } catch(e){ if (prescanFor === d) el.innerHTML = ''; }
   }, 450);
+}
+// v65 (2026-11-30) Papa Duck: "I need an area where I say I am not going to list it, realized 6525 had a lot of water damage,
+//   this should change the draft count in the duck bingo". Moves the pre-scanned sticker off LIST (Throw away / Goodwill),
+//   so the bin's duck board and "to photograph" count drop by one. ↩ Undo puts it back on LIST.
+function notListRow(r, pile){
+  if (!r || !r.id) return '';
+  if (pile === 'LIST') return '<div style="margin-top:8px;padding-top:6px;border-top:1px dashed #9cc6d3">' +
+    '<div style="font-weight:700;margin-bottom:4px">🚫 Not listing this one? (water damage, too worn…)</div>' +
+    '<div class="row" style="gap:6px;flex-wrap:wrap">' +
+    '<button type="button" id="nlToss" style="min-height:44px;background:#fdecea;border:2px solid var(--err);color:var(--err);font-weight:800;border-radius:8px">🗑️ Throw away</button>' +
+    '<button type="button" id="nlGw" style="min-height:44px;background:#fff8e1;border:2px solid #e0b84a;color:#8a5a00;font-weight:800;border-radius:8px">🏪 Goodwill</button></div>' +
+    '<div id="nlNote" style="margin-top:4px"></div></div>';
+  if (pile === 'TOSS' || pile === 'GOODWILL') return '<div style="margin-top:6px">🚫 <b>Not listing</b> — out of the bin count. ' +
+    '<button type="button" id="nlUndo" style="min-height:36px;font-weight:700;border-radius:8px">↩ Undo, list it after all</button><div id="nlNote" style="margin-top:4px"></div></div>';
+  return '';
+}
+function wireNotList(r, d){
+  const go = async (pile, btn) => {
+    const note = $('nlNote'); if (btn) btn.disabled = true;
+    try {
+      await api('pile', { id: r.id, pile: pile });
+      prescanFor = ''; prescanShow();
+      try { await qcBinLoad(); } catch(e){}
+      $('status').innerHTML = pile === 'LIST'
+        ? '<span class="ok">↩ ' + r.pd + ' is back on the list.</span>'
+        : '<span class="ok">🚫 ' + r.pd + ' marked ' + (pile === 'TOSS' ? 'Throw away' : 'Goodwill') + ' — taken off ' + (r.bin ? 'Bin ' + r.bin + "'s" : 'the') + ' count. No photos needed; press ➕ New Book for the next one.</span>';
+    } catch(e){ if (note) { note.style.color = 'var(--err)'; note.textContent = 'Could not save: ' + e.message; } if (btn) btn.disabled = false; }
+  };
+  const t = $('nlToss'), g = $('nlGw'), u = $('nlUndo');
+  if (t) t.onclick = () => { if (armTap(t, '👆 Tap again — throw away ' + r.pd)) go('TOSS', t); };
+  if (g) g.onclick = () => { if (armTap(g, '👆 Tap again — ' + r.pd + ' to Goodwill')) go('GOODWILL', g); };
+  if (u) u.onclick = () => go('LIST', u);
 }
 $('pdconfirm').addEventListener('input', prescanShow);
 $('pdconfirm').addEventListener('change', prescanShow);
