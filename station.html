@@ -538,7 +538,7 @@
 </head>
 <body>
 <div id="gwbar" style="display:none;position:sticky;top:0;z-index:999;background:#c0392b;color:#fff;padding:10px 14px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.3)"></div>
-<h1>🦆 Papa Duck Book Station v71 ⚡ Direct</h1>
+<h1>🦆 Papa Duck Book Station v72 ⚡ Direct</h1>
 <!-- v63 (2026-11-26): typing the sticker number shows what it was pre-scanned as (tags fall off in the bin). -->
 <!-- v62 (2026-11-26): the bin list is the outstanding bins from Drafts (+ Office Hold and New), each with how many are left to photograph. -->
 <!-- v61 (2026-11-09): QUICK CHECK — first thing, before any photos. Papa Duck: "it will need to be a top of the book station app so It is the first thing I do"
@@ -661,6 +661,8 @@
         <input type="text" id="pdprefix" value="PD-" disabled>
         <input type="text" id="pdconfirm" placeholder="e.g. 1530" inputmode="numeric" autocomplete="off">
       </div>
+      <button type="button" id="pdnextprint" style="margin-top:6px;min-height:44px;font-weight:800;background:#1f7791;color:#fff;border:0;border-radius:10px;padding:0 12px">🖨️ No sticker? Next number + print label</button>
+      <div id="pdnextnote" style="margin-top:4px" aria-live="polite"></div>
       <div id="pdmatchnote"></div>
       <div id="pdbinline" style="margin-top:6px;font-weight:800;color:#8a5a00;font-size:1.05em"></div>
       <div id="pdprescan" style="margin-top:6px"></div>
@@ -2666,6 +2668,33 @@ $('lblgo').addEventListener('click', async () => {
   } catch(e){ note.innerHTML = '<span class="err">Could not get a number: ' + lblEsc(e.message) + '</span>'; }
   btn.disabled = false;
 });
+// v72 (2026-11-30) Papa Duck: "I want to scan it my normal way, I loaded the pictures and filled out weight, etc but then jump up to next number?"
+//   One tap in the sticker box: next number in his sequence -> typed into the sticker box -> book in the bin -> label printed.
+$('pdnextprint').addEventListener('click', async () => {
+  const btn = $('pdnextprint'), note = $('pdnextnote');
+  if (stickerDigits()) { note.innerHTML = '<span class="err">There is already a number in the sticker box (' + lblEsc(stickerDigits()) + '). Clear it first if you want a new one.</span>'; return; }
+  let t = (lblPick && lblPick.title) || ($('lbltitle').value || '').trim();
+  if (!t) { t = (window.prompt('Book title for the label?') || '').trim(); }
+  if (!t) { note.innerHTML = '<span class="err">Need the book title for the label.</span>'; return; }
+  const bin = Number(qcBookBin || (qcBin && qcBin.bin)) || 0;
+  const pid = (lblPick && lblPick.id && lblPick.title === t) ? Number(lblPick.id) : null;
+  btn.disabled = true; note.textContent = 'Getting the next number…';
+  try {
+    const r = await dq2('select pipeline.label_add(' + sq(t) + ', ' + bin + ', ' + sq(QC_WHO) + ', ' + (pid ? pid : 'null') + ') as r');
+    if (!r || !r.ok) throw new Error((r && r.error) || 'no answer');
+    const d = String(r.pd).replace(/^PD-/i, '');
+    jumpOkLabel = 'PD-' + d.padStart(4, '0');
+    $('pdconfirm').value = d;
+    if (adoptSticker()) updatePdMatch();
+    prescanShow();
+    printPdLabel(r.pd, r.title, r.bin);
+    note.innerHTML = '<span class="ok">✅ <b>' + lblEsc(r.pd) + '</b> is this book' + (r.bin ? ' · ' + qcBinName(r.bin) : '') + '. Label sent to the print box (click <u>Print using system dialog</u> → Print).</span>';
+    lblPick = null; $('lbltitle').value = '';
+    try { await qcBinLoad(); } catch(e){}
+  } catch(e){ note.innerHTML = '<span class="err">Could not get a number: ' + lblEsc(e.message) + '</span>'; }
+  btn.disabled = false;
+});
+$('newbookbtn').addEventListener('click', () => { const n = $('pdnextnote'); if (n) n.innerHTML = ''; });
 $('lbltitle').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('lblgo').click(); } });
 function notListRow(r, pile){
   if (!r || !r.id) return '';
