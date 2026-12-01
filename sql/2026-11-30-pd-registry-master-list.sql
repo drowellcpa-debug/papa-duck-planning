@@ -1,0 +1,10 @@
+-- 2026-11-30 Papa Duck: "make it hard stop, cant happen" / "numbers are critical and can not be reused" / "there should be a master table"
+-- Applied live with execute_sql (see session). Summary:
+-- 1. pipeline.pd_registry (pd primary key, title, source, first_seen) = MASTER list of every PD number ever used.
+--    Backfilled from Airtable Inventory history (Tracking Number), drafts, drafts_deleted, fba_items, bd.ebay_active/ended,
+--    audit.sold_ext, audit.at_map, cleanup_piles (prescan / printed label). ~4,200 numbers on 2026-11-30.
+-- 2. pipeline.pd_registry_note() trigger (zz_pd_registry) on drafts / cleanup_piles / fba_items keeps it current. NEVER raises.
+-- 3. pipeline.pd_used(pd) -> {used, title, where, files}: Drafts first, then the registry (prescan/label = reserved, not used).
+-- 4. pipeline.label_add also skips any number in pd_registry.
+-- 5. drafts-api v16 allows pipeline.pd_used. Book Station v73: Upload locked while the typed number is used (only Override skips it);
+--    pdSendGuard re-checks right before every send to Drafts (same book = same photo filenames is allowed).

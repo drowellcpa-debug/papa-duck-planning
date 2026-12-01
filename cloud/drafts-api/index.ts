@@ -1,3 +1,4 @@
+// v16 (2026-11-30): + pipeline.pd_used (Book Station hard stop - "numbers are critical and can not be reused"; master list pipeline.pd_registry).
 // v15 (2026-11-30): + pipeline.label_add (Book Station 🏷️ Add a book to the bin + print a PD label - "grab the next number in my sequence").
 // v14 (2026-11-26): + pipeline.pd_prescan (Book Station shows what a sticker number was pre-scanned as - "some of the tags fall off in the bin").
 // v13 (2026-11-25): + pipeline.hold_list_now (📚 List it now on the Holding for the season card).
@@ -44,7 +45,7 @@ const LP_FN = new Set(["audit.report_full","bd.add_book","bd.board","bd.bought",
   "pipeline.week_print_draft","pipeline.bin_board","pipeline.health_board","pipeline.health_kick",
   "pipeline.combine_list","pipeline.combine_send","pipeline.combine_dismiss","pipeline.sold_today","pipeline.draft_bin_set","pipeline.pile_manual","pipeline.pd_prescan",
   "pipeline.hold_board","pipeline.hold_mark","pipeline.hold_check","pipeline.hold_list_now",
-  "pipeline.qty_lookup","pipeline.qty_add","pipeline.qty_adds_recent","pipeline.have_isbn","pipeline.have_book","pipeline.title_set","pipeline.label_add"]);
+  "pipeline.qty_lookup","pipeline.qty_add","pipeline.qty_adds_recent","pipeline.have_isbn","pipeline.have_book","pipeline.title_set","pipeline.label_add","pipeline.pd_used"]);
 const LIT = "(?:-?\\d+(?:\\.\\d+)?|null|true|false|'(?:[^']|'')*'(?:::jsonb)?|array\\[(?:\\d+(?:,\\d+)*)?\\]::bigint\\[\\])";
 const LP_CALL = new RegExp("^select ((?:pipeline|bd|audit)\\.[a-z_]+)\\((" + LIT + "(?:, ?" + LIT + ")*)?\\)(?: as [a-z]+)?$", "s");
 const norm = (x: string) => x.replace(/\s+/g, " ").trim();

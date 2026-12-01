@@ -538,7 +538,7 @@
 </head>
 <body>
 <div id="gwbar" style="display:none;position:sticky;top:0;z-index:999;background:#c0392b;color:#fff;padding:10px 14px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.3)"></div>
-<h1>🦆 Papa Duck Book Station v72 ⚡ Direct</h1>
+<h1>🦆 Papa Duck Book Station v73 ⚡ Direct</h1>
 <!-- v63 (2026-11-26): typing the sticker number shows what it was pre-scanned as (tags fall off in the bin). -->
 <!-- v62 (2026-11-26): the bin list is the outstanding bins from Drafts (+ Office Hold and New), each with how many are left to photograph. -->
 <!-- v61 (2026-11-09): QUICK CHECK — first thing, before any photos. Papa Duck: "it will need to be a top of the book station app so It is the first thing I do"
@@ -666,6 +666,7 @@
       <div id="pdmatchnote"></div>
       <div id="pdbinline" style="margin-top:6px;font-weight:800;color:#8a5a00;font-size:1.05em"></div>
       <div id="pdprescan" style="margin-top:6px"></div>
+      <div id="pdused" style="margin-top:6px" aria-live="polite"></div>
     </div>
 
     <div class="amzbox" id="amzbox" title="Click if this book is on Amazon — Claude will skip eBay and Etsy for it">
@@ -2595,10 +2596,12 @@ let prescanT = null, prescanFor = '';
 function prescanShow(){
   const el = $('pdprescan'); if (!el) return;
   const d = stickerDigits();
-  if (d.length < 3) { el.innerHTML = ''; prescanFor = ''; return; }
+  if (d.length < 3) { el.innerHTML = ''; prescanFor = ''; pdUse = { d: '', state: '', r: null }; pdUseRender(); refreshUploadGate(); return; }
   if (d === prescanFor) return;
   prescanFor = d; clearTimeout(prescanT);
+  pdUse = { d: d, state: 'pending', r: null }; pdUseRender(); refreshUploadGate();
   prescanT = setTimeout(async () => {
+    pdUseCheck(d);
     try {
       const r = await dq2('select pipeline.pd_prescan(' + sq(d) + ') as r');
       if (prescanFor !== d) return;
@@ -2622,6 +2625,49 @@ function prescanShow(){
 //   I will start using your numbers, can you grab the next number in my sequence" + "add a button to print test xxxx".
 // Approved label (2026-11-30 "yes that is it"): big bold PD digits on top, one Code 128 barcode + "Bin NN", short title, no ISBN. 2.25 x 1.25 in.
 function lblEsc(x){ return String(x == null ? '' : x).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c])); }
+// v73 (2026-11-30) Papa Duck: "make it hard stop, cant happen" / "numbers are critical and can not be reused" / "there should be a master table".
+// Every sticker number is checked against the MASTER list (pipeline.pd_used -> pd_registry + Drafts). Already used = Upload stays LOCKED.
+// Only ☑ Override (redo of that same book) skips it. Checked AGAIN right before any send to Drafts (pdSendGuard).
+var pdUse = { d: '', state: '', r: null };   // state: pending | ok | used | error
+async function pdUseCheck(d){
+  pdUse = { d: d, state: 'pending', r: null }; pdUseRender(); refreshUploadGate();
+  try {
+    const r = await dq2('select pipeline.pd_used(' + sq(d) + ') as r');
+    if (pdUse.d !== d) return;
+    pdUse = { d: d, state: (r && r.used) ? 'used' : (r && r.ok ? 'ok' : 'error'), r: r };
+  } catch(e){ if (pdUse.d !== d) return; pdUse = { d: d, state: 'error', r: { error: e.message } }; }
+  pdUseRender(); refreshUploadGate();
+}
+function pdUseOk(){
+  if (isOverride()) return true;
+  const d = stickerDigits(); if (!d || d.length < 3) return true;     // no number yet - the other checks lock Upload
+  const u = (typeof pdUse === 'object' && pdUse) || {};
+  if (u.d !== d && u.state !== 'pending') { setTimeout(() => { prescanFor = ''; prescanShow(); }, 0); }   // a number we never checked (page reload) -> check it
+  return u.d === d && u.state === 'ok';
+}
+function pdUseRender(){
+  const el = $('pdused'); if (!el || !pdUse) return;
+  if (isOverride() || !pdUse.d) { el.innerHTML = ''; return; }
+  const r = pdUse.r || {};
+  if (pdUse.state === 'pending') el.innerHTML = '<div style="color:var(--dim)">🔢 Checking the master number list…</div>';
+  else if (pdUse.state === 'ok') el.innerHTML = '<div style="color:var(--ok);font-weight:700">✅ ' + lblEsc(r.pd || ('PD-' + pdUse.d)) + ' is free — never used.</div>';
+  else if (pdUse.state === 'used') el.innerHTML = '<div style="border:3px solid var(--err);background:#fdecea;border-radius:8px;padding:8px 10px;font-weight:700;color:#8b1a1a">🛑 STOP — ' + lblEsc(r.pd) + ' is already used by <b>' + lblEsc(r.title || 'another book') + '</b> (' + lblEsc(r.where || 'used') + ').<br>Numbers are never reused. Upload is locked. Use a different sticker, or tap 🖨️ No sticker? Next number + print label.</div>';
+  else el.innerHTML = '<div style="border:2px solid var(--warn);border-radius:8px;padding:6px 8px">⚠️ Could not check the number (' + lblEsc(r.error || 'no answer') + '). Upload stays locked until it checks. <button type="button" id="pdusedretry" style="min-height:36px">↻ Check again</button></div>';
+  const rt = $('pdusedretry'); if (rt) rt.onclick = () => pdUseCheck(pdUse.d);
+}
+async function pdSendGuard(item){
+  if (!item || item.ovr) return;
+  const d = String(item.label || '').replace(/\D/g, ''); if (!d) return;
+  let u;
+  try { u = await dq2('select pipeline.pd_used(' + sq(d) + ') as r'); }
+  catch(e){ throw new Error('could not check ' + item.label + ' on the master number list - NOT sent, try again (' + e.message + ')'); }
+  if (u && u.used) {
+    const files = u.files || [], mine = (item.fnames || []).filter(Boolean);
+    const same = mine.length && mine.some((f) => files.indexOf(f) !== -1);   // re-sending the SAME book is fine
+    if (!same) throw new Error('🛑 ' + item.label + ' is already used by "' + (u.title || 'another book') + '" (' + (u.where || 'used') + '). Numbers are never reused - NOT sent.');
+  }
+}
+$('overridetoggle').addEventListener('change', () => { pdUseRender(); refreshUploadGate(); });
 let lblPick = null;   // {id, title} of the last scanned book (Quick check row) - v71
 function printPdLabel(pd, title, bin, test){
   const digits = test ? 'XXXX' : String(pd || '').replace(/^PD-/i, '');
@@ -2775,7 +2821,7 @@ function refreshUploadGate(){
   updatePhotoNote();
   if (bookUploaded){ $('uploadbtn').disabled = true; syncTopButtons(); return; }
   const poolOk = (poolMismatch() !== 'singlehigh') || poolForced();   /* v51: batch on Qty 1-2 is allowed */
-  $('uploadbtn').disabled = !(hasWeight && dimsOk && cdOk && pdConfirmed() && photosOk() && poolOk);
+  $('uploadbtn').disabled = !(hasWeight && dimsOk && cdOk && pdConfirmed() && photosOk() && poolOk && pdUseOk());
   syncTopButtons();
 }
 ['biglen','bigwid','bighgt'].forEach(id => $(id).addEventListener('input', refreshUploadGate));
@@ -3604,6 +3650,7 @@ function draftPayload(item){
   };
 }
 async function sendToDrafts(item){
+  await pdSendGuard(item);
   const resp = await fetch(DRAFTS_URL, { method:'POST', headers:{ 'Content-Type':'text/plain' }, body: JSON.stringify(draftPayload(item)) });
   let j = null; try { j = await resp.json(); } catch(e){}
   if (!resp.ok || !j || !j.ok) throw new Error((j && j.error) || ('Drafts answered ' + resp.status));
@@ -4217,6 +4264,7 @@ async function isbnLookup(isbn){
   try { const r = await api('isbn', { isbn: isbn }, 2); return r.hit || null; } catch (_) { return null; }
 }
 async function sendToDrafts(item){
+  await pdSendGuard(item);
   const j = await api('send', { payload: draftPayload(item) }, 2);
   const h = getHist(); const hit = h.find(function(x){ return x.label === item.label && x.ts === item.ts; });
   if (hit){ hit.sentToDrafts = new Date().toLocaleString(); writeHist(h); renderHistory(); }
