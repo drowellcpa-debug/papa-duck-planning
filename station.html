@@ -538,7 +538,7 @@
 </head>
 <body>
 <div id="gwbar" style="display:none;position:sticky;top:0;z-index:999;background:#c0392b;color:#fff;padding:10px 14px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.3)"></div>
-<h1>🦆 Papa Duck Book Station v68 ⚡ Direct</h1>
+<h1>🦆 Papa Duck Book Station v69 ⚡ Direct</h1>
 <!-- v63 (2026-11-26): typing the sticker number shows what it was pre-scanned as (tags fall off in the bin). -->
 <!-- v62 (2026-11-26): the bin list is the outstanding bins from Drafts (+ Office Hold and New), each with how many are left to photograph. -->
 <!-- v61 (2026-11-09): QUICK CHECK — first thing, before any photos. Papa Duck: "it will need to be a top of the book station app so It is the first thing I do"
@@ -561,7 +561,7 @@
   <!-- v66 (2026-11-30): add a book to the bin + print its PD label on the office JD-268BT (Amazon SKU printer). -->
   <details id="lblbox" style="margin-top:10px;border:2px solid #1f7791;border-radius:10px;padding:8px 10px;background:#eef7fb">
     <summary style="cursor:pointer;font-weight:800;color:#1f7791">🏷️ Add a book to this bin + print its PD label</summary>
-    <div style="font-size:.9em;color:var(--dim);margin:6px 0">Gets the next number in your sequence (never reused), puts the book in your bin, and prints the label. In the print box: <b>JD-268BT</b> · More settings → Paper size <b>2.25" × 1.25"</b> · Margins <b>None</b> (Chrome remembers). Layout is set to Landscape for you. The label fits whatever paper you pick.</div>
+    <div style="font-size:.9em;color:var(--dim);margin:6px 0">Gets the next number in your sequence (never reused), puts the book in your bin, and prints the label. In the print box: <b>JD-268BT</b> · click <b>Print using system dialog</b> (Ctrl+Shift+P) → JD-268BT → Preferences → paper <b>2.25" × 1.25"</b>, Portrait → Print. The label fits whatever paper you pick.</div>
     <label for="lbltitle" style="font-size:.9em;color:var(--dim)">Book title</label>
     <input type="text" id="lbltitle" placeholder="e.g. Saxon Math 5/4" style="min-height:44px;width:100%;box-sizing:border-box;font-size:1.02em">
     <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">
@@ -2632,7 +2632,7 @@ function printPdLabel(pd, title, bin, test){
   //   (the JD-268BT driver's paper is not 2.25x1.25 by default - v66 came out too big). Never touches the FBA helper.
   const big = digits.length >= 5 ? 'min(44vh,19vw)' : 'min(50vh,24vw)';
   const html = '<!doctype html><html><head><meta charset="utf-8"><style>' +
-    '@page{size:landscape;margin:0}html,body{margin:0;padding:0;width:100vw;height:100vh;overflow:hidden;background:#fff;color:#000}' +
+    '@page{margin:0}html,body{margin:0;padding:0;width:100vw;height:100vh;overflow:hidden;background:#fff;color:#000}' +
     '.l{box-sizing:border-box;width:100vw;height:100vh;padding:2vh 3vw 3vh;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}' +
     '.n{font:900 ' + big + '/0.92 "Arial Black","Arial",sans-serif;text-align:center;letter-spacing:-.04em;-webkit-text-stroke:.012em #000}' +
     '.m{display:flex;align-items:center;gap:2.5vw}.m svg{width:63vw;height:24vh;display:block}' +
