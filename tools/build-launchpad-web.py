@@ -56,7 +56,7 @@ rep('''  mcp = window.claude && await window.claude.use("mcp");
   window.claude.use("sample").then((s) => { sample = s; if (!s) { $("duckhint").textContent = "Grandpa Duck isn't available in this view."; $("askbtn").disabled = true; } });''',
 '''  mcp = { web: true };
   if (!webPass()) await askPass();
-  sample = null; $("duckhint").textContent = "Grandpa Duck chats in the Claude version of the Launch Pad."; $("askbtn").disabled = true;''')
+  sample = null; $("duckhint").textContent = "Tap the 💬 button (bottom right) to chat with Sr Grandpa Duck - one chat for the Book Station, Drafts and Launch Pad."; $("askbtn").disabled = true;''')
 
 rep('''<title>Papa Duck Launch Pad</title>''', '''<!DOCTYPE html>
 <html lang="en">
@@ -65,6 +65,8 @@ rep('''<title>Papa Duck Launch Pad</title>''', '''<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- BUILT by tools/build-launchpad-web.py from launchpad-v1.html - edit launchpad-v1.html, then re-run the build. -->
 <title>Papa Duck Launch Pad</title>''')
+# 2026-12-01 PDCHAT v1: the shared in-app chat (web version only - the claude.ai artifact keeps its own Ask Grandpa Duck card)
+s = s.rstrip() + "\n" + (root / "duck-chat" / "pdchat-snippet.html").read_text() + "<script>window.PDCHAT_APP = 'Launch Pad';</script>\n"
 s = s.rstrip() + "\n</html>\n"
 (root / "launchpad.html").write_text(s)
 print("launchpad.html built:", len(s), "bytes")
