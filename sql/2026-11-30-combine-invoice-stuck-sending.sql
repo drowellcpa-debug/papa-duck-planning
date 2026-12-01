@@ -1,0 +1,8 @@
+-- 2026-11-30 kelb0905 combined invoice: his Send tap on 11/29 9:13 PM hit a cloud 503 (ebay-combine never ran), card sat on 'sending' forever,
+-- the buyer never got the invoice and cancelled. Papa Duck: "Yes please" (look into why it got stuck).
+-- Applied live (execute_sql):
+--  * combine_invoices.send_at column; combine_send sets it.
+--  * combine_list: 'sending' with no combined order / not sent, 3+ min old -> shown as FAILED "eBay never got this - nothing was sent to the buyer. Tap Send again."
+--  * combine_send: also accepts that stuck case, so his tap can send again.
+--  * combine_dismiss: also clears 'sending'.
+-- NOT done (blocked as too risky): automatic re-send by cron. Nothing goes to a buyer without his tap.
