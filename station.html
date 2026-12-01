@@ -534,10 +534,11 @@
   .row > div:has(#apikey), .row > div:has(#anthkey), .row > div:has(#cldcloud), .row > div:has(#cldpreset), .row > div:has(#hostcld) { display:none !important; }
   #archsome, #archnow, #clearhist, #histwarn { display:none !important; }
 </style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
 </head>
 <body>
 <div id="gwbar" style="display:none;position:sticky;top:0;z-index:999;background:#c0392b;color:#fff;padding:10px 14px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.3)"></div>
-<h1>🦆 Papa Duck Book Station v65 ⚡ Direct</h1>
+<h1>🦆 Papa Duck Book Station v66 ⚡ Direct</h1>
 <!-- v63 (2026-11-26): typing the sticker number shows what it was pre-scanned as (tags fall off in the bin). -->
 <!-- v62 (2026-11-26): the bin list is the outstanding bins from Drafts (+ Office Hold and New), each with how many are left to photograph. -->
 <!-- v61 (2026-11-09): QUICK CHECK — first thing, before any photos. Papa Duck: "it will need to be a top of the book station app so It is the first thing I do"
@@ -557,6 +558,18 @@
   </div>
   <input type="file" id="qcfile" accept="image/*,.heic,.heif" style="display:none">
   <div id="qcbin" style="margin-top:10px"></div>
+  <!-- v66 (2026-11-30): add a book to the bin + print its PD label on the office JD-268BT (Amazon SKU printer). -->
+  <details id="lblbox" style="margin-top:10px;border:2px solid #1f7791;border-radius:10px;padding:8px 10px;background:#eef7fb">
+    <summary style="cursor:pointer;font-weight:800;color:#1f7791">🏷️ Add a book to this bin + print its PD label</summary>
+    <div style="font-size:.9em;color:var(--dim);margin:6px 0">Gets the next number in your sequence (never reused), puts the book in your bin, and prints the label. In the print box pick <b>JD-268BT</b>, paper <b>2.25 × 1.25</b>, margins <b>None</b>.</div>
+    <label for="lbltitle" style="font-size:.9em;color:var(--dim)">Book title</label>
+    <input type="text" id="lbltitle" placeholder="e.g. Saxon Math 5/4" style="min-height:44px;width:100%;box-sizing:border-box;font-size:1.02em">
+    <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">
+      <button type="button" id="lblgo" style="min-height:48px;font-weight:800;background:#1f7791;color:#fff;border:0;border-radius:10px;padding:0 14px">🖨️ Next number + print label</button>
+      <button type="button" id="lbltest" style="min-height:48px;font-weight:700;border-radius:10px;padding:0 14px">🖨️ Print test label (XXXX)</button>
+    </div>
+    <div id="lblnote" style="margin-top:6px" aria-live="polite"></div>
+  </details>
   <div id="qchave" aria-live="polite"></div>
   <div id="qcout" aria-live="polite" style="margin-top:10px"></div>
   <div id="qcq" aria-live="polite"></div>
@@ -2592,14 +2605,63 @@ function prescanShow(){
         '🏷️ <b>' + r.pd + '</b> was pre-scanned as:<div style="font-weight:800;font-size:1.05em;margin:2px 0">' + qcEsc(r.title || '(no title)') + '</div>' +
         (r.bin ? 'Bin ' + r.bin + ' · ' : '') + (pile && pile !== 'LIST' ? '<b style="color:var(--err)">sorted to ' + qcEsc(pile) + '</b> · ' : '') +
         '<b>Is this the book in your hand?</b> If not, the tag may have fallen off another book.' +
+        '<div style="margin-top:6px"><button type="button" id="lblreprint" style="min-height:36px;font-weight:700;border-radius:8px">🖨️ Reprint this label</button></div>' +
         notListRow(r, pile) + '</div>';
       wireNotList(r, d);
+      const rp = $('lblreprint'); if (rp) rp.onclick = () => printPdLabel(r.pd, r.title || '', r.bin);
     } catch(e){ if (prescanFor === d) el.innerHTML = ''; }
   }, 450);
 }
 // v65 (2026-11-30) Papa Duck: "I need an area where I say I am not going to list it, realized 6525 had a lot of water damage,
 //   this should change the draft count in the duck bingo". Moves the pre-scanned sticker off LIST (Throw away / Goodwill),
 //   so the bin's duck board and "to photograph" count drop by one. ↩ Undo puts it back on LIST.
+// v66 (2026-11-30) Papa Duck: "I may want to add a book to the bin, can you have it so I can print a label to the amazon sku printer in my office,
+//   I will start using your numbers, can you grab the next number in my sequence" + "add a button to print test xxxx".
+// Approved label (2026-11-30 "yes that is it"): big bold PD digits on top, one Code 128 barcode + "Bin NN", short title, no ISBN. 2.25 x 1.25 in.
+function lblEsc(x){ return String(x == null ? '' : x).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c])); }
+function printPdLabel(pd, title, bin, test){
+  const digits = test ? 'XXXX' : String(pd || '').replace(/^PD-/i, '');
+  let bar = '';
+  try {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    JsBarcode(svg, test ? 'TEST' : String(pd).toUpperCase(), { format: 'CODE128', displayValue: false, margin: 0, height: 60, width: 2 });
+    svg.setAttribute('preserveAspectRatio', 'none');
+    bar = svg.outerHTML;
+  } catch(e){ bar = '<div style="font:700 8pt Arial">' + lblEsc(test ? 'TEST' : pd) + '</div>'; }
+  const big = digits.length >= 5 ? '38pt' : '46pt';
+  const html = '<!doctype html><html><head><meta charset="utf-8"><style>' +
+    '@page{size:2.25in 1.25in;margin:0}html,body{margin:0;padding:0;width:2.25in;height:1.25in;overflow:hidden;background:#fff;color:#000}' +
+    '.l{box-sizing:border-box;width:2.25in;height:1.25in;padding:.03in .07in .04in;display:flex;flex-direction:column;justify-content:space-between}' +
+    '.n{font:900 ' + big + '/0.92 "Arial Black","Arial",sans-serif;text-align:center;letter-spacing:-1px;-webkit-text-stroke:1.2px #000}' +
+    '.m{display:flex;align-items:center;gap:.06in}.m svg{width:1.42in;height:.3in;display:block}' +
+    '.b{font:900 13pt/1 "Arial Black","Arial",sans-serif;white-space:nowrap}' +
+    '.t{font:700 7.5pt/1.1 Arial,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '</style></head><body><div class="l"><div class="n">' + lblEsc(digits) + '</div>' +
+    '<div class="m">' + bar + '<div class="b">' + (test ? 'Bin 00' : (bin ? 'Bin ' + lblEsc(bin) : '')) + '</div></div>' +
+    '<div class="t">' + lblEsc(test ? 'TEST LABEL - not a real number' : title) + '</div></div></body></html>';
+  const f = document.createElement('iframe');
+  f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+  document.body.appendChild(f);
+  f.onload = () => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch(e){} setTimeout(() => f.remove(), 60000); };
+  f.srcdoc = html;
+}
+$('lbltest').addEventListener('click', () => { printPdLabel('', '', '', true); $('lblnote').innerHTML = '<span class="ok">Test label sent to the print box — no number used.</span>'; });
+$('lblgo').addEventListener('click', async () => {
+  const t = $('lbltitle').value.trim(), note = $('lblnote'), btn = $('lblgo');
+  if (!t) { note.innerHTML = '<span class="err">Type the book title first.</span>'; $('lbltitle').focus(); return; }
+  const bin = (qcBin && Number(qcBin.bin)) || 0;
+  btn.disabled = true; note.textContent = 'Getting the next number…';
+  try {
+    const r = await dq2('select pipeline.label_add(' + sq(t) + ', ' + bin + ', ' + sq(QC_WHO) + ', null) as r');
+    if (!r || !r.ok) throw new Error((r && r.error) || 'no answer');
+    printPdLabel(r.pd, r.title, r.bin);
+    note.innerHTML = '<span class="ok">✅ <b>' + lblEsc(r.pd) + '</b> — ' + lblEsc(r.title) + (r.bin ? ' · in ' + qcBinName(r.bin) : '') + '. Label sent to the print box. Didn\'t print? Type ' + lblEsc(r.pd.replace('PD-', '')) + ' in the sticker box below and tap 🖨️ Reprint.</span>';
+    $('lbltitle').value = '';
+    try { await qcBinLoad(); } catch(e){}
+  } catch(e){ note.innerHTML = '<span class="err">Could not get a number: ' + lblEsc(e.message) + '</span>'; }
+  btn.disabled = false;
+});
+$('lbltitle').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('lblgo').click(); } });
 function notListRow(r, pile){
   if (!r || !r.id) return '';
   if (pile === 'LIST') return '<div style="margin-top:8px;padding-top:6px;border-top:1px dashed #9cc6d3">' +
