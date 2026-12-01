@@ -538,7 +538,7 @@
 </head>
 <body>
 <div id="gwbar" style="display:none;position:sticky;top:0;z-index:999;background:#c0392b;color:#fff;padding:10px 14px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.3)"></div>
-<h1>🦆 Papa Duck Book Station v70 ⚡ Direct</h1>
+<h1>🦆 Papa Duck Book Station v71 ⚡ Direct</h1>
 <!-- v63 (2026-11-26): typing the sticker number shows what it was pre-scanned as (tags fall off in the bin). -->
 <!-- v62 (2026-11-26): the bin list is the outstanding bins from Drafts (+ Office Hold and New), each with how many are left to photograph. -->
 <!-- v61 (2026-11-09): QUICK CHECK — first thing, before any photos. Papa Duck: "it will need to be a top of the book station app so It is the first thing I do"
@@ -2620,6 +2620,7 @@ function prescanShow(){
 //   I will start using your numbers, can you grab the next number in my sequence" + "add a button to print test xxxx".
 // Approved label (2026-11-30 "yes that is it"): big bold PD digits on top, one Code 128 barcode + "Bin NN", short title, no ISBN. 2.25 x 1.25 in.
 function lblEsc(x){ return String(x == null ? '' : x).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c])); }
+let lblPick = null;   // {id, title} of the last scanned book (Quick check row) - v71
 function printPdLabel(pd, title, bin, test){
   const digits = test ? 'XXXX' : String(pd || '').replace(/^PD-/i, '');
   let bar = '';
@@ -2655,11 +2656,12 @@ $('lblgo').addEventListener('click', async () => {
   const bin = (qcBin && Number(qcBin.bin)) || 0;
   btn.disabled = true; note.textContent = 'Getting the next number…';
   try {
-    const r = await dq2('select pipeline.label_add(' + sq(t) + ', ' + bin + ', ' + sq(QC_WHO) + ', null) as r');
+    const pid = (lblPick && lblPick.id && lblPick.title === t) ? Number(lblPick.id) : null;
+    const r = await dq2('select pipeline.label_add(' + sq(t) + ', ' + bin + ', ' + sq(QC_WHO) + ', ' + (pid ? pid : 'null') + ') as r');
     if (!r || !r.ok) throw new Error((r && r.error) || 'no answer');
     printPdLabel(r.pd, r.title, r.bin);
     note.innerHTML = '<span class="ok">✅ <b>' + lblEsc(r.pd) + '</b> — ' + lblEsc(r.title) + (r.bin ? ' · in ' + qcBinName(r.bin) : '') + '. Label sent to the print box. Didn\'t print? Type ' + lblEsc(r.pd.replace('PD-', '')) + ' in the sticker box below and tap 🖨️ Reprint.</span>';
-    $('lbltitle').value = '';
+    $('lbltitle').value = ''; lblPick = null;
     try { await qcBinLoad(); } catch(e){}
   } catch(e){ note.innerHTML = '<span class="err">Could not get a number: ' + lblEsc(e.message) + '</span>'; }
   btn.disabled = false;
@@ -4376,6 +4378,10 @@ function qcCarryOn(){
   qcFile = null;
 }
 function qcShow(r){
+  // v71 (2026-11-30) Papa Duck: "I scanned the book and want to add it to bin 28 but when I click on add label it want the book title, I scanned it in"
+  //   - the scanned book's title drops into the label box, and the label goes on THAT Quick check row (no second row).
+  try { const lt = (r.ident && r.ident.title) ? String(r.ident.title).trim() : '';
+    if (lt && $('lbltitle')) { $('lbltitle').value = lt.slice(0, 200); lblPick = { id: r.pile_id || null, title: lt.slice(0, 200) }; } } catch(e){}
   const fam = r.family || (r.verdict === 'TOSS' && /family/i.test(r.reason || '')) ? (r.family || r.reason) : '';
   const title = r.ident ? [r.ident.title, r.ident.author].filter(Boolean).join(' · ') : '';
   const famBox = fam
