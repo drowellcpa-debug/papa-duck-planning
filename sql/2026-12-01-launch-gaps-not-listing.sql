@@ -1,0 +1,3 @@
+-- 2026-12-01: pipeline.launch_gaps - a Quick check sticker he marked Not listing (cleanup_piles pile TOSS / GOODWILL, newest row)
+-- now shows "Not listing (thrown away)" / "Not listing (Goodwill)" instead of "in Bin N - not scanned yet".
+-- The "in Bin" line only counts pile = 'LIST'. Applied live via DO-block replace() on pg_get_functiondef (night L64: PD-6524, PD-6525).
