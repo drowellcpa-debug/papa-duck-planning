@@ -1,0 +1,1 @@
+-- 2026-12-02: pipeline.hold_list_now also releases drafts held WITH the listed one (answers.hold_with = its PD), e.g. PD-0371 (Part 2) with PD-0370 (Part 1).
