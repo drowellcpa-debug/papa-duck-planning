@@ -196,13 +196,18 @@ function wireBin(){
   if ($('whoswitch')) $('whoswitch').onclick = () => { ls.set(PASS_KEY, ''); passScreen('Type the PIN of the person sorting now.'); };
   const l = document.querySelector('.binbar .lbl'); if (l && binNo) { l.style.cursor = 'pointer'; l.onclick = ask; }
 }
-const PAGE_V = '2026-12-02b';   // must match version.json "sort"
+const PAGE_V = '2026-12-02c';   // must match version.json "sort"
 let vChecked = 0;
 async function checkVersion(){ if (Date.now() - vChecked < 120000) return; vChecked = Date.now();
   try { const v = await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json(); if (v && v.sort && v.sort !== PAGE_V) location.reload(); } catch(e){} }
 function home(note){
   if (!note) checkVersion();
-  setTimeout(() => { const t = $('lbltest'); if (t) t.onclick = async () => { try { const b = await labelPng('XXXX', 'TEST LABEL - not a real number', '00'); await sharePng(b, 'TEST-label'); } catch(e){ if (e && e.name !== 'AbortError') alert('Test label: ' + (e.message || e)); } }; }, 0);
+  setTimeout(() => { btSetWire(); const t = $('lbltest'); if (t) t.onclick = async () => {
+    if (btOk()) { const was = t.textContent; t.disabled = true; t.textContent = '🖨️ Printing test…';
+      try { const ok = await btPrint('XXXX', 'TEST LABEL - not a real number', '00', true, true); t.textContent = ok ? '✅ Test sent - tap again to reprint' : was; }
+      catch(e){ t.textContent = was; if (!(e && e.name === 'NotFoundError')) alert('Test label: ' + (e.message || e) + '\n\nBackup: the Share → Jadens way still works.'); }
+      t.disabled = false; return; }
+    try { const b = await labelPng('XXXX', 'TEST LABEL - not a real number', '00'); await sharePng(b, 'TEST-label'); } catch(e){ if (e && e.name !== 'AbortError') alert('Test label: ' + (e.message || e)); } }; }, 0);
   const last = cur; cur = null;
   $('app').innerHTML = binBarHtml() + `
     <div class="scan"><input id="isbn" inputmode="numeric" autocomplete="off" placeholder="Scan or type ISBN" aria-label="Barcode or ISBN">
@@ -211,6 +216,7 @@ function home(note){
     <p class="hint">No barcode? Tap 📷 and take a photo of the cover or the copyright page.</p>
     <button id="byhand" style="width:100%;margin:2px 0 6px;min-height:46px;background:#fff;color:#1e7d46;border:3px solid #1e7d46;font-weight:800">✍️ Add a book by hand (title + sticker)</button>
     <button id="lbltest" style="width:100%;margin:0 0 6px;min-height:40px;background:#fff;color:#555;border:2px dashed #999;font-weight:700">🖨️ Test label (XXXX) - uses no number</button>
+    ${btSetHtml()}
     <div id="out">${note || `<div class="legend" style="margin-top:8px">
       <span style="background:var(--list)">🟢 LIST box + sticker</span><span style="background:var(--vinted)">🟣 VINTED bag</span>
       <span style="background:var(--sell)">🔵 SELL BACK box</span><span style="background:var(--goodwill)">⚪ GOODWILL box</span>
@@ -482,6 +488,10 @@ function showList(title, err, fixing, fixBox, nb, typed){
 //   the label goes on THIS scan's LIST row, then the label picture is handed to the Jadens app (Share -> Jadens Printer -> print).
 //   Approved layout (2026-11-30): big bold PD digits, one Code 128 barcode + "Bin NN", short title, no ISBN. 2.25 x 1.25 in at 203 dpi.
 function labelPng(pd, title, bin){
+  const c = labelCanvas(pd, title, bin);
+  return new Promise((res) => c.toBlob((b) => res(b), 'image/png'));
+}
+function labelCanvas(pd, title, bin, border){
   const W = 457, H = 254, c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.fillStyle = '#000'; x.textBaseline = 'alphabetic';
   const digits = String(pd).replace(/^PD-/i, '');
@@ -497,7 +507,80 @@ function labelPng(pd, title, bin){
   while (t && x.measureText(t).width > W - 24) t = t.slice(0, -2);
   if (t !== String(title || '')) t = t.replace(/\s*\S?$/, '') + '…';
   x.fillText(t, 12, H - 12);
-  return new Promise((res) => c.toBlob((b) => res(b), 'image/png'));
+  if (border) { x.lineWidth = 4; x.strokeRect(2, 2, W - 4, H - 4); }
+  return c;
+}
+// 2026-12-02c Papa Duck: "A lot of steps to print label our app should print there auto"
+//   -> the scan app talks to the garage JADENS (JD-268BT_4F43) over Bluetooth itself (Chrome Web Bluetooth) and sends the label
+//   as a TSPL bitmap: no share sheet, no Jadens app. First label each visit = one tap to pick the printer; after that it prints by itself.
+//   Share -> Jadens stays as the backup. Garage printer only - the office JD-268BT / FBA helper are not touched.
+const BT_SVC = ['000018f0-0000-1000-8000-00805f9b34fb', '0000ff00-0000-1000-8000-00805f9b34fb', '0000ae30-0000-1000-8000-00805f9b34fb',
+  '0000ffe0-0000-1000-8000-00805f9b34fb', '0000fff0-0000-1000-8000-00805f9b34fb', '0000ffe5-0000-1000-8000-00805f9b34fb',
+  '49535343-fe7d-4ae5-8fa9-9fafd205e455', 'e7810a71-73ae-499d-8c15-faa9aef0c3f2', '0000fee7-0000-1000-8000-00805f9b34fb'];
+let btDev = null, btChr = null, btChunk = 0;
+const btOk = () => !!(navigator.bluetooth && navigator.bluetooth.requestDevice);
+function btSet(){ let s = {}; try { s = JSON.parse(ls.get('pdBtSet') || '{}') || {}; } catch(e){} return { dx: Math.max(0, Number(s.dx) || 0), inv: !!s.inv, flip: !!s.flip }; }
+function btSave(s){ ls.set('pdBtSet', JSON.stringify(s)); }
+const btWait = (p, ms, what) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(what)), ms))]);
+async function btLink(dev){
+  const g = dev.gatt.connected ? dev.gatt : await btWait(dev.gatt.connect(), 12000, 'Printer did not answer - is it on? Close the Jadens app, then try again');
+  for (const s of await g.getPrimaryServices()) {
+    let cs = []; try { cs = await s.getCharacteristics(); } catch(e){ continue; }
+    const c = cs.find((k) => k.properties.writeWithoutResponse) || cs.find((k) => k.properties.write);
+    if (c) { btDev = dev; btChr = c; btChunk = 0; dev.addEventListener('gattserverdisconnected', () => { btChr = null; }, { once: true }); return true; }
+  }
+  throw new Error('Found the printer but not its print channel - tell Claude');
+}
+async function btConnect(ask){
+  if (!btOk()) throw new Error('This browser cannot reach Bluetooth printers');
+  if (btChr && btDev && btDev.gatt.connected) return true;
+  if (btDev) { try { return await btLink(btDev); } catch(e){} }
+  if (navigator.bluetooth.getDevices) { try { for (const d of await navigator.bluetooth.getDevices()) { if (/^jd|jaden/i.test(d.name || '')) { try { return await btLink(d); } catch(e){} } } } catch(e){} }
+  if (!ask) return false;
+  const d = await navigator.bluetooth.requestDevice({ filters: [{ namePrefix: 'JD' }, { namePrefix: 'Jadens' }, { namePrefix: 'JADENS' }], optionalServices: BT_SVC });
+  return await btLink(d);
+}
+function tsplJob(c){
+  const s = btSet(), W = c.width, H = c.height, wb = Math.ceil(W / 8), px = c.getContext('2d').getImageData(0, 0, W, H).data;
+  const bits = new Uint8Array(wb * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < wb * 8; x++) {
+    let dark = false; if (x < W) { const i = (y * W + x) * 4; dark = px[i + 3] > 0 && (px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11) < 128; }
+    if (s.inv ? dark : !dark) bits[y * wb + (x >> 3)] |= 0x80 >> (x & 7);   // TSPL BITMAP: bit 1 = blank, 0 = black
+  }
+  const en = new TextEncoder();
+  const head = en.encode('\r\nSIZE 57.1 mm,31.7 mm\r\nGAP 3 mm,0 mm\r\nDIRECTION ' + (s.flip ? 0 : 1) + ',0\r\nREFERENCE 0,0\r\nCLS\r\nBITMAP ' + s.dx + ',0,' + wb + ',' + H + ',0,');
+  const tail = en.encode('\r\nPRINT 1,1\r\n');
+  const out = new Uint8Array(head.length + bits.length + tail.length); out.set(head, 0); out.set(bits, head.length); out.set(tail, head.length + bits.length);
+  return out;
+}
+async function btSend(bytes){
+  const c = btChr; if (!c) throw new Error('Printer not connected');
+  const nr = c.properties.writeWithoutResponse;
+  const w = (u) => nr ? (c.writeValueWithoutResponse ? c.writeValueWithoutResponse(u) : c.writeValue(u)) : (c.writeValueWithResponse ? c.writeValueWithResponse(u) : c.writeValue(u));
+  if (!btChunk) { try { await w(new TextEncoder().encode('\r\n'.repeat(60))); btChunk = 120; } catch(e){ btChunk = 20; } }
+  for (let i = 0; i < bytes.length; i += btChunk) { await w(bytes.slice(i, i + btChunk)); if (nr) await new Promise((r) => setTimeout(r, btChunk > 20 ? 20 : 6)); }
+}
+async function btPrint(pd, title, bin, ask, border){
+  if (!(await btConnect(ask))) return false;
+  await btSend(tsplJob(labelCanvas(pd, title, bin, border)));
+  return true;
+}
+function btSetHtml(){
+  const s = btSet();
+  return `<details id="btset" style="margin:0 0 8px;font-size:.92rem"><summary style="cursor:pointer;color:#555;min-height:32px">⚙️ Garage printer settings</summary>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px">
+      <span>Move label: <b id="btdx">${s.dx}</b></span>
+      <button type="button" id="btl" style="min-height:40px;min-width:56px">◀ Left</button><button type="button" id="btr" style="min-height:40px;min-width:56px">Right ▶</button>
+      <button type="button" id="btflip" style="min-height:40px">${s.flip ? '✅' : '⬜'} Upside down fix</button>
+      <button type="button" id="btinv" style="min-height:40px">${s.inv ? '✅' : '⬜'} Black/white fix</button>
+    </div><div class="hint" style="color:#555">Only change these if the test label prints off to one side, upside down, or all black.</div></details>`;
+}
+function btSetWire(){
+  const up = (f) => { const s = btSet(); f(s); btSave(s); const d = $('btset'); if (d) { const o = d.open; d.outerHTML = btSetHtml(); const n = $('btset'); if (n) n.open = o; btSetWire(); } };
+  if ($('btl')) $('btl').onclick = () => up((s) => { s.dx = Math.max(0, s.dx - 24); });
+  if ($('btr')) $('btr').onclick = () => up((s) => { s.dx = Math.min(400, s.dx + 24); });
+  if ($('btflip')) $('btflip').onclick = () => up((s) => { s.flip = !s.flip; });
+  if ($('btinv')) $('btinv').onclick = () => up((s) => { s.inv = !s.inv; });
 }
 async function sharePng(blob, pd){
   const f = new File([blob], pd + '.png', { type: 'image/png' });
@@ -523,13 +606,27 @@ async function labelFlow(title, box){
       <div class="what">${box ? 'Stick the label on, then put it in' : 'Stick the label on. No bin for this one.'}</div>${box ? `<div class="binbig">${Number(box) === OFFICE_BIN ? '🏢 OFFICE HOLD' : 'BIN ' + esc(box)}</div>` : ''}
       <div class="title">${esc(title)}</div>
       <img alt="Label preview" style="width:100%;max-width:340px;border:2px solid #fff;border-radius:6px;background:#fff;margin:8px auto;display:block" src="${URL.createObjectURL(blob)}">
-      <button id="lblshare" style="width:100%;max-width:420px;min-height:56px;font-weight:900;font-size:1.05rem;background:#fff;color:#1e7d46;border:3px solid #fff;border-radius:12px">🖨️ Print it (Share → Jadens Printer)</button>
-      <div class="hint" style="color:#e9fff1">${note || 'Tap Print it, pick <b>Jadens Printer</b>, then print. Tap it again for a reprint - the number stays the same.'}</div>
+      <button id="lblbt" style="width:100%;max-width:420px;min-height:56px;font-weight:900;font-size:1.05rem;background:#fff;color:#1e7d46;border:3px solid #fff;border-radius:12px">🖨️ Print on the garage printer</button>
+      <div class="hint" id="lblhint" style="color:#e9fff1">${note || ''}</div>
+      <button id="lblshare" style="width:100%;max-width:420px;min-height:42px;margin-top:4px;font-weight:700;background:transparent;color:#fff;border:2px solid #e9fff1;border-radius:12px">Backup: Share → Jadens app</button>
       <button id="lbldone" style="width:100%;max-width:420px;min-height:48px;margin-top:8px;font-weight:800">✓ Done - next book</button></div>`;
     $('lblshare').onclick = async () => { try { const how = await sharePng(blob, res.pd); if (how === 'saved') show('Saved the label picture. Open Jadens Printer → Quick Print → Image and pick ' + res.pd + '.png.'); } catch(e){ if (e && e.name !== 'AbortError') show('Could not share: ' + esc(e.message || e)); } };
+    $('lblbt').onclick = () => direct(true);
     $('lbldone').onclick = () => home();
   };
+  const hint = (t) => { const h = $('lblhint'); if (h) h.textContent = t; };
+  let printing = false;
+  const direct = async (ask) => {
+    if (printing) return; printing = true; const b = $('lblbt'); if (b) b.disabled = true;
+    try {
+      hint('🖨️ Printing…');
+      if (await btPrint(res.pd, res.title || title, box, ask)) { hint('✅ Printed! Need another copy? Tap Print again - same number.'); if (b) b.textContent = '🖨️ Print again (same number)'; }
+      else hint('Tap 🖨️ Print on the garage printer, pick JD-268BT, tap Pair. After the first one it prints by itself.');
+    } catch(e){ if (!(e && e.name === 'NotFoundError')) hint('⚠️ ' + (e.message || e) + '. Or use Backup: Share → Jadens app.'); else hint('No printer picked. Tap Print to try again.'); }
+    if (b) b.disabled = false; printing = false;
+  };
   show();
+  if (btOk()) direct(false); else hint('This browser can\'t reach the printer directly - use Backup: Share → Jadens app.');
 }
 function alert0(msg){ const h = document.querySelector('.res.LIST .hint'); if (h) { h.style.color = '#fff3b0'; h.textContent = '⚠️ Could not get a number: ' + (msg || 'no answer') + ' - try again, or use a roll sticker.'; } }
 
