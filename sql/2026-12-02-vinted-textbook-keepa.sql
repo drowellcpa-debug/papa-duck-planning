@@ -1,0 +1,6 @@
+-- 2026-12-02 Papa Duck: "yes make it keepa follow duckhunter that makes way more sense to me".
+-- pipeline.vinted_tb_keepa(pricing, answers): Vinted textbook list = Duck Hunter's Keepa price - $4.50 Media Mail, to .99:
+--   on the Hold Shelf (hold 'holding') -> Duck Hunter season top; otherwise Keepa today (hold now_price, else Keepa used buy box /
+--   lowest used + $3.99). eBay is only a check (>25% apart -> Check price flag). No Keepa price -> pipeline.vinted_tb_calc (Amazon + eBay).
+--   A hold bought as a SET is ignored for one book's price; a book split from a set (answers.hold_with) keeps Amazon + eBay.
+-- Trigger pipeline.drafts_vinted_textbook_price now calls it for new prices. Existing drafts not re-priced yet (waiting for his OK).
