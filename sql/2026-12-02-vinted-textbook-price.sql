@@ -1,0 +1,8 @@
+-- 2026-12-02 Papa Duck: "i would ignore abe books for texbooks" / "amazon and ebay only for vinted texbooks".
+-- pipeline.vinted_tb_calc(pricing) re-does the Pricing Rule v2 list from ONLY the eBay copies the price worker kept + the Amazon used
+--   price (Keepa buy box, else lowest used + $3.99). Same rule as v25: average delivered - $0.50, never the cheapest copy, never above a
+--   believable new copy - $1. A "new" copy cheaper than Amazon's used price is ignored (PD-0366: a $11.74 "Brand New" listing capped it at $7.99).
+-- Trigger drafts_q_vinted_textbook (BEFORE INSERT OR UPDATE OF pricing) applies it when a NEW price arrives (pricing.at changes) or
+--   pricing.vinted_tb_redo is set, for Vinted textbooks only (Station vendor Vinted or a Duck Hunter hold, and Size Class textbook / hold).
+-- Existing drafts were NOT re-priced (waiting for Papa Duck's OK). Price worker (edge function v26) is unchanged.
+-- Function bodies: pg_get_functiondef('pipeline.vinted_tb_calc(jsonb)'::regprocedure), pg_get_functiondef('pipeline.drafts_vinted_textbook_price'::regproc).
