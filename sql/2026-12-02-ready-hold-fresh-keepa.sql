@@ -1,0 +1,2 @@
+-- 2026-12-02: a READY hold's Duck Hunter now_price is only trusted if checked in the last 2 days (duck-hunter only re-checks 'holding' holds).
+--   Otherwise vinted_tb_keepa / hold_auto_list use the fresh Keepa price the price worker got when the book was photographed. Min $9.95.
