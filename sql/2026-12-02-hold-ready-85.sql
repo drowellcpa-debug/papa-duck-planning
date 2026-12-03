@@ -1,0 +1,6 @@
+-- 2026-12-02 Papa Duck (Vinted holds): "tell me when to sell when it is not all the way up the curve but within 15% of the top".
+-- hunter.holds_ebay_check (BEFORE INSERT OR UPDATE on hunter.holds) now also turns a 'holding' book 'ready' when the real Amazon
+-- price (now_price, refreshed daily by the duck-hunter function) is at 85%+ of its season top (target). "Keep holding" (season.keep) is left alone.
+-- The duck-hunter function's own 95% rule is unchanged (BUY/PASS logic untouched); this trigger simply fires first at 85%.
+-- First run: Phlebotomy Essentials, Enhanced Edition ($24.53 of $26.87 = 91%) turned ready.
+-- (Function body: see pg_get_functiondef('hunter.holds_ebay_check'::regproc).)
