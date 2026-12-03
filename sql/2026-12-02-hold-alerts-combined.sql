@@ -1,0 +1,5 @@
+-- 2026-12-02 Papa Duck: "did you clean up the launch pad there was tons telling me to send".
+-- 21 urgent "Time to list" cards (one per ready Vinted hold) closed. hunter.holds_ready_alert now calls pipeline.hold_photo_alert():
+--   ONE need-note (dedupe 'holdready:photo') listing every ready hold not photographed yet ("photograph when you have them - it lists itself").
+--   Photographed + ready -> lists itself (zz_holds_auto_list). hold 3 (PD-0347 M: Marketing, season Dec) auto-listed at $11.99 (Keepa $16.82; eBay avg ~$31 -> 🚩).
+-- pipeline.hold_auto_list also adds the draft flag "🦆 VINTED - listed for you by Duck Hunter at $X (Keepa today). It is in your next blast off."
