@@ -1,0 +1,9 @@
+-- 2026-12-02 Papa Duck: "I need to have this auto I am too busy" / "just list it for me ... I really dont want to think about the vinted books".
+-- pipeline.hold_keepa_price(hold): Keepa today (hold.now_price, Amazon used delivered) - $4.50 Media Mail, to .99, min $9.95.
+-- pipeline.hold_auto_list(hold_id): photographed Vinted hold turns READY -> price = hold_keepa_price (launch_set_draft_price), off the Hold Shelf
+--   (+ any book with answers.hold_with = its PD), status Sent (rides in the next blast off), hold 'listed', urgent Time-to-list alert closed,
+--   FYI alert "Listed for you (Vinted)". eBay >25% away from Keepa -> 🚩 flag on the draft. Missing Send items -> NEED alert, nothing moves.
+-- Triggers: hunter.holds zz_holds_auto_list (AFTER status -> ready, draft exists); pipeline.drafts zz_drafts_hold_ready_autolist (book photographed
+--   after its hold was already ready: lists when its first price arrives; pg_trigger_depth guard).
+-- pipeline.hold_list_now (his manual tap) now just calls hold_auto_list.
+-- Tested in a rolled-back transaction: hold 18 (PD-0361) ready -> Sent, Garage, $18.99, FYI alert.
