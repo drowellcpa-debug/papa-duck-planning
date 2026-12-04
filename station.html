@@ -585,7 +585,8 @@ html.pdc .poolbox, html.pdc .pdconfirmbox { min-width:0 !important; }
 </head>
 <body>
 <div id="gwbar" style="display:none;position:sticky;top:0;z-index:999;background:#c0392b;color:#fff;padding:10px 14px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.3)"></div>
-<h1>🦆 Papa Duck Book Station v76 ⚡ Direct</h1>
+<h1>🦆 Papa Duck Book Station v76b ⚡ Direct</h1>
+<!-- v76b (2026-12-03): after Yes, "📷 Pictured / 🙈 Covered up" (must pick one). Covered = disclose in text only, never the name. -->
 <!-- v76 (2026-12-03): ✍️ "Any writing inside?" Yes / No must be answered before Upload + Send (Yes ticks 🖋️ Inscription). -->
 <!-- v75 (2026-12-03): 📐 Compact + 100/90/80% size buttons (top right, beside the title) so the main areas fit the screen. -->
 <!-- v63 (2026-11-26): typing the sticker number shows what it was pre-scanned as (tags fall off in the bin). -->
@@ -782,6 +783,13 @@ html.pdc .poolbox, html.pdc .pdconfirmbox { min-width:0 !important; }
         <div style="display:flex;gap:6px;margin-top:4px">
           <button type="button" id="inscno" style="flex:1;min-height:36px;padding:3px 6px;margin:0;font-weight:800;border:2px solid #9aa7b4;border-radius:8px;background:#fff;color:#1b1b1b">No</button>
           <button type="button" id="inscyes" style="flex:1;min-height:36px;padding:3px 6px;margin:0;font-weight:800;border:2px solid #9aa7b4;border-radius:8px;background:#fff;color:#1b1b1b">Yes</button>
+        </div>
+        <div id="inscpic" style="display:none;margin-top:5px">
+          <div style="font-weight:800;color:#8a5a00;font-size:.9em">📷 Is it in the photos?</div>
+          <div style="display:flex;gap:6px;margin-top:3px">
+            <button type="button" id="inscpicyes" style="flex:1;min-height:36px;padding:3px 6px;margin:0;font-weight:800;border:2px solid #9aa7b4;border-radius:8px;background:#fff;color:#1b1b1b">📷 Pictured</button>
+            <button type="button" id="inscpicno" style="flex:1;min-height:36px;padding:3px 6px;margin:0;font-weight:800;border:2px solid #9aa7b4;border-radius:8px;background:#fff;color:#1b1b1b">🙈 Covered up</button>
+          </div>
         </div>
         <div id="inscqnote" style="font-size:.85em;color:#8a5a00;margin-top:3px">Check the inside covers, first blank page and title page — then answer. No photo needed.</div>
       </div>
@@ -2387,6 +2395,7 @@ function setInscAction(v){
   if (inscAction === 'blackout') armPrivacyBlur();
   else disarmPrivacyBlurIfOurs();
   updateValSummary();
+  try { inscPaint(); refreshUploadGate(); } catch(e){}
 }
 Array.prototype.forEach.call($('vinscact').children, b => {
   b.addEventListener('click', e => { e.preventDefault(); setInscAction(b.dataset.insc); });
@@ -2425,6 +2434,12 @@ function valFlags(){
           + 'PAPA DUCK SAYS LEAVE IT VISIBLE. Treat it as provenance, not as damage: describe it honestly in Block 1 and '
           + 'Block 2, do not blur the photo, and where it adds charm (a dated gift inscription, a family name in an old '
           + 'book) let it help the listing rather than apologising for it.';
+      } else if (inscAction === 'covered'){
+        // v76b (2026-12-03) Papa Duck: "when I tap yes ... say pictured? covered up?" - he keeps inscriptions out of the photos for privacy
+        n = (n ? n + ' — ' : '')
+          + 'PAPA DUCK SAYS IT IS NOT PICTURED - he covered it up / left it out of the photos for the prior owner\'s privacy. '
+          + 'DISCLOSE in Block 1 AND Block 2 that a previous owner\'s inscription is present (say where if he noted it), '
+          + 'NEVER print the name or the words, and do not ask him for a photo of it. No blur is needed.';
       } else {
         n = (n ? n + ' — ' : '')
           + '** NO LEAVE / BLACK-OUT DECISION WAS MADE. ASK PAPA DUCK before building any CSV or manifest, and do not '
@@ -2876,20 +2891,28 @@ function syncTopButtons(){
 }
 // v76: required "Any writing inside?" answer before Upload + Send. Yes = tick the 🖋️ Inscription value flag (Leave it / Black it out is still asked there).
 var inscAns = '';
-function inscOk(){ return inscAns === 'no' || inscAns === 'yes' || (!!$('vinsc') && $('vinsc').checked); }
+function inscOk(){ const yes = inscAns === 'yes' || (!!$('vinsc') && $('vinsc').checked); return yes ? !!inscAction : inscAns === 'no'; }
 function inscPaint(){
   const box = $('inscq'); if (!box) return;
   const yes = inscAns === 'yes' || ($('vinsc') && $('vinsc').checked), no = inscAns === 'no' && !yes;
   const st = (b, on, col) => { b.style.background = on ? col : '#fff'; b.style.color = on ? '#fff' : '#1b1b1b'; b.style.borderColor = on ? col : '#9aa7b4'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); };
   st($('inscno'), no, '#2e7d32'); st($('inscyes'), yes, '#a85a24');
   box.style.borderColor = (yes || no) ? '#9cc6a0' : '#e0b84a'; box.style.background = (yes || no) ? '#eef7ef' : '#fff8e1';
-  $('inscqnote').textContent = yes ? '🖋️ Inscription ticked in Value flags — pick Leave it or Black it out there.' : no ? '✓ No writing inside.' : 'Check the inside covers, first blank page and title page — then answer. No photo needed.';
+  $('inscpic').style.display = yes ? 'block' : 'none';
+  st($('inscpicyes'), yes && (inscAction === 'leave' || inscAction === 'blackout'), '#1f7791'); st($('inscpicno'), yes && inscAction === 'covered', '#1f7791');
+  if (yes && !inscAction){ box.style.borderColor = '#e0b84a'; box.style.background = '#fff8e1'; }
+  $('inscqnote').textContent = !yes ? (no ? '✓ No writing inside.' : 'Check the inside covers, first blank page and title page — then answer. No photo needed.')
+    : !inscAction ? 'Pick one: is the writing in your photos, or covered up?'
+    : inscAction === 'covered' ? '✓ Not pictured — the listing says there is an inscription, never the name.'
+    : inscAction === 'blackout' ? '✓ Pictured, blacked out — click the corner it sits in on the Privacy blur panel.'
+    : '✓ Pictured — the listing describes it honestly. Want it hidden? Tap Black it out in Value flags.';
 }
 function inscSet(v){
   inscAns = v;
   const cb = $('vinsc');
   if (cb && v === 'yes' && !cb.checked){ cb.checked = true; cb.dispatchEvent(new Event('change', { bubbles: true })); }
   if (cb && v === 'no' && cb.checked){ cb.checked = false; cb.dispatchEvent(new Event('change', { bubbles: true })); }
+  if (v === 'no' && inscAction){ setInscAction(inscAction); }   // clears Leave / Black out / Covered
   inscPaint(); refreshUploadGate();
 }
 function refreshUploadGate(){
@@ -2908,6 +2931,8 @@ $('bigweight').addEventListener('input', refreshUploadGate);
 $('uploadbtn-hdr').addEventListener('click', () => { if ($('uploadbtn').disabled) return; $('uploadbtn').click(); });
 $('inscno').addEventListener('click', () => inscSet('no'));
 $('inscyes').addEventListener('click', () => inscSet('yes'));
+$('inscpicyes').addEventListener('click', () => { if (inscAction !== 'leave' && inscAction !== 'blackout') setInscAction('leave'); else { inscPaint(); refreshUploadGate(); } });
+$('inscpicno').addEventListener('click', () => { if (inscAction !== 'covered') setInscAction('covered'); });
 $('vinsc').addEventListener('change', () => { if ($('vinsc').checked) inscAns = 'yes'; else if (inscAns === 'yes') inscAns = ''; inscPaint(); refreshUploadGate(); });
 inscPaint();
 $('newbookbtn-hdr').addEventListener('click', () => $('newbookbtn').click());
