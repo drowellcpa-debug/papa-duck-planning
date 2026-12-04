@@ -1,0 +1,3 @@
+-- 2026-12-03: launch_build_files Step 1b (eBay Other): vinyl records category 176985 gets condition 1000 (Brand New) / 3000 (Used),
+--   not the book conditions (eBay refused 5000: 'The provided condition id is invalid for the selected primary category id').
+-- PD-6460 Little Golden Record (job 206) retried with cid 3000 -> LIVE eBay 407409828948 $20.99.
