@@ -548,6 +548,35 @@ html.pdc .flagbox.gradebox, html.pdc .flagbox.valbox { margin-bottom:5px; }
 html.pdc h1 { font-size:1.1em; margin:2px 0 4px; }
 html.pdc .cardbook h2 { margin:0 0 4px; }
 html.pdc .topbox.actions { gap:2px; }
+/* v75b (2026-12-03) Papa Duck: "make it compact even smaller ... I need to have it on one screen" - Current Book down to Photos fits one screen */
+html.pdc .card h2 { padding:5px 10px !important; font-size:1em !important; }
+html.pdc .sechead, html.pdc .flagbox.gradebox > label:first-of-type, html.pdc .flagbox.valbox > label:first-of-type,
+html.pdc .flagbox.shipping > label:first-of-type { padding:3px 10px !important; font-size:.9em !important; margin-bottom:3px !important; }
+html.pdc .sechead span, html.pdc .flagbox.gradebox > label:first-of-type span, html.pdc .flagbox.valbox > label:first-of-type span,
+html.pdc .flagbox.shipping > label:first-of-type span { display:none !important; }
+html.pdc .sectionbox, html.pdc .flagbox.gradebox, html.pdc .flagbox.valbox, html.pdc .flagbox.shipping { padding-bottom:4px !important; margin-bottom:4px !important; }
+html.pdc .gradebtn small, html.pdc .sizebtn small, html.pdc .poolbtn small { display:none !important; }
+html.pdc .gradebtn, html.pdc .sizebtn, html.pdc .poolbtn { padding:3px 6px !important; font-size:.88em !important; min-width:0 !important; line-height:1.2 !important; }
+html.pdc .gradebtns, html.pdc .sizebtns, html.pdc .poolbtns { margin:2px 0 !important; gap:4px !important; }
+html.pdc .cdwrap { margin-top:2px !important; padding-top:2px !important; }
+html.pdc .cdwrap > label { font-size:.82em !important; margin:0 !important; }
+html.pdc .cdgrid, html.pdc .valgrid { gap:3px !important; margin-top:2px !important; }
+html.pdc .cdcell, html.pdc .valcell { flex:1 1 auto !important; min-width:0 !important; padding:1px 6px !important; }
+html.pdc .cdcell > .toggle, html.pdc .valcell > .toggle { margin:0 !important; }
+html.pdc .cdcell .toggle span, html.pdc .valcell .toggle span { font-size:.82em !important; white-space:nowrap !important; }
+html.pdc .cardbook input[type=text], html.pdc .cardbook input[type=number], html.pdc .cardbook select { padding:3px 7px !important; font-size:.92em !important; min-height:0 !important; }
+html.pdc .cardbook label { margin-bottom:1px !important; }
+html.pdc .detailbox label { font-size:.82em !important; }
+html.pdc .detailbox .row { gap:6px !important; }
+html.pdc .detailbox .row > div { flex:0 0 auto !important; min-width:110px !important; }
+html.pdc .detailbox .row > div:last-child { flex:1 1 200px !important; }
+html.pdc .detailbox #qtyinput { width:70px !important; }
+html.pdc .detailbox #costinput { width:90px !important; }
+html.pdc .flagbox.shipping .row { margin-top:0 !important; gap:10px !important; }
+html.pdc .flagbox.shipping .toggle { margin:1px 0 !important; }
+html.pdc .flagbox.shipping .toggle span { font-size:.85em !important; }
+html.pdc .topbox button, html.pdc .topbox.actions button { padding:5px 8px !important; }
+html.pdc .poolbox, html.pdc .pdconfirmbox { min-width:0 !important; }
 #pdfit { position:absolute; right:12px; top:8px; z-index:50; display:flex; gap:4px; align-items:center; background:#fff; border:1px solid #9aa7b4;
   border-radius:10px; padding:4px 6px; box-shadow:0 2px 8px rgba(0,0,0,.18); font:13px system-ui,Segoe UI,Arial,sans-serif; color:#1b1b1b; }
 #pdfit button { min-height:32px; padding:0 9px; border:1px solid #9aa7b4; border-radius:7px; background:#f4f6f8; color:#1b1b1b; cursor:pointer; font-weight:700; margin:0; width:auto; }
@@ -4843,7 +4872,7 @@ window.pdChatAbout = function(){
 <script>
 // v75 (2026-12-03): fit the Station to the screen (see #pdfitcss). Static grey help lines are tagged once at load; live messages are never hidden.
 (function(){
-  var KEY = 'pdFit', st = { c: true, z: 90 };
+  var KEY = 'pdFit', st = { c: true, z: 90 };   // v75b: same defaults; compact now much tighter
   try { var o = JSON.parse(localStorage.getItem(KEY) || '{}'); if (typeof o.c === 'boolean') st.c = o.c; if ([100,90,80].indexOf(o.z) >= 0) st.z = o.z; } catch (e) {}
   document.querySelectorAll('.cardbook div[style*="color:var(--dim)"], .cardbook label span[style*="color:var(--dim)"], #qcard > div[style*="color:var(--dim)"]')
     .forEach(function (el) { el.classList.add('pdhelp'); });
