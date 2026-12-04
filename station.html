@@ -585,7 +585,8 @@ html.pdc .poolbox, html.pdc .pdconfirmbox { min-width:0 !important; }
 </head>
 <body>
 <div id="gwbar" style="display:none;position:sticky;top:0;z-index:999;background:#c0392b;color:#fff;padding:10px 14px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.3)"></div>
-<h1>🦆 Papa Duck Book Station v75 ⚡ Direct</h1>
+<h1>🦆 Papa Duck Book Station v76 ⚡ Direct</h1>
+<!-- v76 (2026-12-03): ✍️ "Any writing inside?" Yes / No must be answered before Upload + Send (Yes ticks 🖋️ Inscription). -->
 <!-- v75 (2026-12-03): 📐 Compact + 100/90/80% size buttons (top right, beside the title) so the main areas fit the screen. -->
 <!-- v63 (2026-11-26): typing the sticker number shows what it was pre-scanned as (tags fall off in the bin). -->
 <!-- v62 (2026-11-26): the bin list is the outstanding bins from Drafts (+ Office Hold and New), each with how many are left to photograph. -->
@@ -774,6 +775,16 @@ html.pdc .poolbox, html.pdc .pdconfirmbox { min-width:0 !important; }
     </div>
 
     <div class="topbox actions" id="actionstack">
+      <!-- v76 (2026-12-03) Papa Duck: "trying to catch all the inscriptions but I am afraid I am missing a few" / "out of privacy I never take the picture"
+           / required question "at the very end before I can send to draft". Upload + Send stays locked until it is answered; Yes ticks 🖋️ Inscription. -->
+      <div id="inscq" style="border:2px solid #e0b84a;background:#fff8e1;border-radius:8px;padding:5px 7px;margin-bottom:3px">
+        <div style="font-weight:800;color:#8a5a00;font-size:.95em">✍️ Any writing inside? <span style="font-weight:400">(names, notes, dates)</span></div>
+        <div style="display:flex;gap:6px;margin-top:4px">
+          <button type="button" id="inscno" style="flex:1;min-height:36px;padding:3px 6px;margin:0;font-weight:800;border:2px solid #9aa7b4;border-radius:8px;background:#fff;color:#1b1b1b">No</button>
+          <button type="button" id="inscyes" style="flex:1;min-height:36px;padding:3px 6px;margin:0;font-weight:800;border:2px solid #9aa7b4;border-radius:8px;background:#fff;color:#1b1b1b">Yes</button>
+        </div>
+        <div id="inscqnote" style="font-size:.85em;color:#8a5a00;margin-top:3px">Check the inside covers, first blank page and title page — then answer. No photo needed.</div>
+      </div>
       <button id="uploadbtn-hdr" class="hdrupload" disabled>🚀 Upload + Send</button>
       <span class="uploadednote" id="uploadnote-hdr" style="display:none"></span>
       <button id="copybtn-hdr" class="copytop" disabled>📤 Send to Drafts</button>
@@ -2446,6 +2457,8 @@ function resetValFlags(){
   });
   djCond = '';
   inscAction = '';
+  inscAns = '';            // v76: the "Any writing inside?" answer starts empty for every book
+  try { inscPaint(); } catch(e){}
   Array.prototype.forEach.call($('vdjcond').children, b => b.classList.remove('on'));
   Array.prototype.forEach.call($('vinscact').children, b => b.classList.remove('on'));
   updateValSummary();
@@ -2861,6 +2874,24 @@ function syncTopButtons(){
   proxy.classList.toggle('uploaded', src.classList.contains('uploaded'));
   proxy.textContent = src.textContent;
 }
+// v76: required "Any writing inside?" answer before Upload + Send. Yes = tick the 🖋️ Inscription value flag (Leave it / Black it out is still asked there).
+var inscAns = '';
+function inscOk(){ return inscAns === 'no' || inscAns === 'yes' || (!!$('vinsc') && $('vinsc').checked); }
+function inscPaint(){
+  const box = $('inscq'); if (!box) return;
+  const yes = inscAns === 'yes' || ($('vinsc') && $('vinsc').checked), no = inscAns === 'no' && !yes;
+  const st = (b, on, col) => { b.style.background = on ? col : '#fff'; b.style.color = on ? '#fff' : '#1b1b1b'; b.style.borderColor = on ? col : '#9aa7b4'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); };
+  st($('inscno'), no, '#2e7d32'); st($('inscyes'), yes, '#a85a24');
+  box.style.borderColor = (yes || no) ? '#9cc6a0' : '#e0b84a'; box.style.background = (yes || no) ? '#eef7ef' : '#fff8e1';
+  $('inscqnote').textContent = yes ? '🖋️ Inscription ticked in Value flags — pick Leave it or Black it out there.' : no ? '✓ No writing inside.' : 'Check the inside covers, first blank page and title page — then answer. No photo needed.';
+}
+function inscSet(v){
+  inscAns = v;
+  const cb = $('vinsc');
+  if (cb && v === 'yes' && !cb.checked){ cb.checked = true; cb.dispatchEvent(new Event('change', { bubbles: true })); }
+  if (cb && v === 'no' && cb.checked){ cb.checked = false; cb.dispatchEvent(new Event('change', { bubbles: true })); }
+  inscPaint(); refreshUploadGate();
+}
 function refreshUploadGate(){
   const big = bigData();
   const hasWeight = !!(big && big.wt);
@@ -2869,12 +2900,16 @@ function refreshUploadGate(){
   updatePhotoNote();
   if (bookUploaded){ $('uploadbtn').disabled = true; syncTopButtons(); return; }
   const poolOk = (poolMismatch() !== 'singlehigh') || poolForced();   /* v51: batch on Qty 1-2 is allowed */
-  $('uploadbtn').disabled = !(hasWeight && dimsOk && cdOk && pdConfirmed() && photosOk() && poolOk && pdUseOk());
+  $('uploadbtn').disabled = !(hasWeight && dimsOk && cdOk && pdConfirmed() && photosOk() && poolOk && pdUseOk() && inscOk());
   syncTopButtons();
 }
 ['biglen','bigwid','bighgt'].forEach(id => $(id).addEventListener('input', refreshUploadGate));
 $('bigweight').addEventListener('input', refreshUploadGate);
 $('uploadbtn-hdr').addEventListener('click', () => { if ($('uploadbtn').disabled) return; $('uploadbtn').click(); });
+$('inscno').addEventListener('click', () => inscSet('no'));
+$('inscyes').addEventListener('click', () => inscSet('yes'));
+$('vinsc').addEventListener('change', () => { if ($('vinsc').checked) inscAns = 'yes'; else if (inscAns === 'yes') inscAns = ''; inscPaint(); refreshUploadGate(); });
+inscPaint();
 $('newbookbtn-hdr').addEventListener('click', () => $('newbookbtn').click());
 $('redoupload').addEventListener('click', e => {
   e.preventDefault();
