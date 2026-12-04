@@ -1,0 +1,8 @@
+-- 2026-12-03 Papa Duck: "can you put a running vinted purchase total on the cloud app so I can track it" -> "launch pad" + "and duck hunter"
+--   then "also show me the potential profit".
+-- pipeline.hold_board() now returns a 'vinted' object (read by the Launch Pad 🦆 Holding card and Duck Hunter v1.9 panel):
+--   n, total (cost x copies), month_n, month_total, week_total (last 7 days), first (first buy date),
+--   sell_total (suggested_list x copies), profit (suggested_list - cost, x copies), month_profit, unpriced (no suggested_list).
+-- Source rows: pipeline.scout_buys where store ilike 'vinted%'. Profit = sale price minus his cost only (his rule).
+-- Applied by replacing the jsonb_build_object tail inside pg_get_functiondef (anchor checked to occur once).
+-- First check: 64 books, $526.51 spent, $2,687.96 sell value, $2,161.45 potential profit.

@@ -10,6 +10,10 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const held0 = (P, mon) => `<div style="font-size:11.5px">${mon && P.realistic.months ? "if you hold to " + esc(mon) : "if you sell now"}</div>`;   // v1.8
   const ask = (body, pass) => new Promise((done) => chrome.runtime.sendMessage({ type: "dh", body, pass }, (r) => done(r || { ok: false, error: "No answer" })));
+  // v1.9: running Vinted total + potential profit (same numbers as the Launch Pad)
+  let vTot = null, vBusy = false;
+  const vLoad = (then) => { if (vBusy) return; vBusy = true; chrome.runtime.sendMessage({ type: "dhv" }, (r) => { vBusy = false; if (r && r.ok) { vTot = r.v; if (then) then(); } }); };
+  const vLine = () => vTot ? `<div class="mine" style="background:#eef6f1">💰 <b>Vinted spent:</b> ${money(vTot.total)} on ${Number(vTot.n) || 0} books · 📈 <b style="color:#1d7a3e">${money(vTot.profit)}</b> potential profit<br><span style="opacity:.75">this month ${money(vTot.month_total)} → ${money(vTot.month_profit)} profit</span></div>` : "";
 
   // ---------- read the listing ----------
   const isbnOk = (d) => {
@@ -231,6 +235,7 @@
       </div>
       ${chartSvg(r.chart)}
       <div class="mine">📒 <b>Your history:</b> ${histTxt}${onHand}.</div>
+      ${vLine()}
       ${state.boughtMsg ? `<div class="pad ok">${esc(state.boughtMsg)}</div>` : ""}
       <div class="btns">${mismatch || notFound ? `<button class="b b1" id="fix2">✏️ Fix the book</button>` : `<button class="b b1" id="bought">🛒 Bought it</button>`}<button class="b" id="amz">🔎 Check on Amazon</button></div>
       <div class="small">Only BUY or PASS. Profit = what it sells for minus your cost. Amazon uses the lower of today's price and its 3-year middle. Etsy is left out: it has no sold-price data for books. 🛒 saves the buy (cost, source Vinted, best store) to Scout Buys. <a href="#" id="fix">Wrong book? Fix it</a>${r.best && r.best.store === "eBay" && id.isbn ? ` · <a href="https://www.ebay.com/sch/i.html?_nkw=${esc(id.isbn)}&LH_Sold=1&LH_Complete=1" target="_blank">eBay sold</a>` : ""}</div>`);
@@ -244,7 +249,7 @@
       bb.disabled = true; bb.textContent = "Saving…";
       const k = await ask({ action: "bought", isbn: id.isbn || L.isbn, title: id.title || L.title, author: id.author || L.author, format: id.format, cost: r.cost,
         list: r.best ? r.best.sells : null, best: r.best ? r.best.store : "", url: L.url });
-      if (k.ok) markBought(L.url);
+      if (k.ok) { markBought(L.url); vLoad(paint); }
       state.boughtMsg = k.ok ? `✓ Saved to Scout Buys (Vinted, ${money(r.cost)}${r.best ? ", sell on " + r.best.store : ""}).` : "Didn't save: " + (k.error || "try again");
       paint();
     };
@@ -319,6 +324,7 @@
     if (k.error === "bad_passcode") { state.needPass = 1; return paint(); }
     if (!k.ok) { state.err = k.error || "unknown problem"; return paint(); }
     state.res = k; remember(L, k); paint();
+    if (!vTot) vLoad(paint);
   }
 
   // ---------- recent checks (2026-11-17 Papa Duck: "vinted app went away so I could not tell it I purchased it?") ----------

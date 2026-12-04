@@ -1868,7 +1868,13 @@ function renderHold() {
   const el = $("holdbox"); if (!el) return;
   if (!holds) { el.innerHTML = ""; return; }
   const rows = holds.rows || [], ready = rows.filter((r) => r.status === "ready");
-  if (!rows.length) { el.innerHTML = `<section class="card" aria-label="Holding for the season"><h2 style="margin:0">🦆 Holding for the season</h2>
+  // 2026-12-03 Papa Duck: "can you put a running vinted purchase total on the cloud app so I can track it" -> "launch pad" + "and duck hunter"
+  const V = holds.vinted || null;
+  const vline = V ? `<div style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;margin:4px 0 2px;padding:6px 10px;border-radius:10px;background:#eef6f1;border:1px solid #b9dcc6">
+      <b>💰 Vinted spent</b><span><b>${money(V.total)}</b> on ${Number(V.n) || 0} book${Number(V.n) === 1 ? "" : "s"}${V.first ? ` since ${esc(new Date(V.first + "T12:00:00").toLocaleDateString([], { month: "short", day: "numeric" }))}` : ""}</span>
+      <span>📈 <b style="color:#1d7a3e">${money(V.profit)}</b> potential profit <span class="muted">(sells for ${money(V.sell_total)})</span></span>
+      <span class="muted">this month ${money(V.month_total)} (${Number(V.month_n) || 0}) → ${money(V.month_profit)} profit · last 7 days ${money(V.week_total)}${Number(V.unpriced) ? ` · ${Number(V.unpriced)} not priced yet` : ""}</span></div>` : "";
+  if (!rows.length) { el.innerHTML = `<section class="card" aria-label="Holding for the season"><h2 style="margin:0">🦆 Holding for the season</h2>${vline}
       <p class="muted" style="margin:0">Nothing on hold. Books you buy with Duck Hunter show up here.</p></section>`; return; }
   const pill = ready.length ? `<span class="hpill green">${ready.length} ready to list</span>` : `<span class="hpill">${rows.length} holding</span>`;
   const last = holds.last_check ? new Date(holds.last_check).toLocaleDateString([], { month: "short", day: "numeric" }) : "never";
@@ -1889,6 +1895,7 @@ function renderHold() {
   };
   el.innerHTML = `<section class="card" aria-label="Holding for the season">
     <div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">🦆 Holding for the season</h2>${pill}</div>
+    ${vline}
     <p class="muted" style="margin:0;font-size:.86rem">Duck Hunter buys wait here until Amazon's real used price reaches the season high. Prices checked every morning · last ${esc(last)}. When one is ready, tap 📚 List it now: it is re-priced and goes in the next blast off.</p>
     ${rows.map(row).join("")}
     <div class="row"><button class="ghost" id="holdnow">🔄 Check prices now</button></div></section>`;
