@@ -535,10 +535,29 @@
   #archsome, #archnow, #clearhist, #histwarn { display:none !important; }
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
+<style id="pdfitcss">
+/* v75 (2026-12-03) Papa Duck: "is it possible to get the selections to fit my screen it is a lot of scrolling" / "all the main areas down to the pictures".
+   📐 Compact (default on): hides the long grey help sentences that were on the page when it loaded, tightens padding, and stops the top boxes
+   stretching to the tallest one. Size buttons 100 / 90 / 80 % shrink the whole page. Choice is remembered on this computer. */
+html.pdc .pdhelp, html.pdc .stackhint, html.pdc .minihint, html.pdc .gradehint { display:none !important; }
+html.pdc .topgrid { align-items:flex-start; gap:5px; margin-bottom:5px; }
+html.pdc .card { padding:5px 7px; margin-bottom:4px; }
+html.pdc .topbox, html.pdc .poolbox, html.pdc .pdconfirmbox, html.pdc .amzbox, html.pdc .chanbox { padding:4px 6px; }
+html.pdc .flagbox { padding:4px 8px 5px; }
+html.pdc .flagbox.gradebox, html.pdc .flagbox.valbox { margin-bottom:5px; }
+html.pdc h1 { font-size:1.1em; margin:2px 0 4px; }
+html.pdc .cardbook h2 { margin:0 0 4px; }
+html.pdc .topbox.actions { gap:2px; }
+#pdfit { position:absolute; right:12px; top:8px; z-index:50; display:flex; gap:4px; align-items:center; background:#fff; border:1px solid #9aa7b4;
+  border-radius:10px; padding:4px 6px; box-shadow:0 2px 8px rgba(0,0,0,.18); font:13px system-ui,Segoe UI,Arial,sans-serif; color:#1b1b1b; }
+#pdfit button { min-height:32px; padding:0 9px; border:1px solid #9aa7b4; border-radius:7px; background:#f4f6f8; color:#1b1b1b; cursor:pointer; font-weight:700; margin:0; width:auto; }
+#pdfit button.on { background:#1f7791; color:#fff; border-color:#1f7791; }
+</style>
 </head>
 <body>
 <div id="gwbar" style="display:none;position:sticky;top:0;z-index:999;background:#c0392b;color:#fff;padding:10px 14px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.3)"></div>
-<h1>🦆 Papa Duck Book Station v74 ⚡ Direct</h1>
+<h1>🦆 Papa Duck Book Station v75 ⚡ Direct</h1>
+<!-- v75 (2026-12-03): 📐 Compact + 100/90/80% size buttons (top right, beside the title) so the main areas fit the screen. -->
 <!-- v63 (2026-11-26): typing the sticker number shows what it was pre-scanned as (tags fall off in the bin). -->
 <!-- v62 (2026-11-26): the bin list is the outstanding bins from Drafts (+ Office Hold and New), each with how many are left to photograph. -->
 <!-- v61 (2026-11-09): QUICK CHECK — first thing, before any photos. Papa Duck: "it will need to be a top of the book station app so It is the first thing I do"
@@ -4816,6 +4835,30 @@ window.pdChatAbout = function(){
   try { title = (typeof lblPick !== 'undefined' && lblPick && lblPick.title) || (document.getElementById('lbltitle') || {}).value || ''; } catch(e){}
   return { pd: pd, title: title };
 };
+</script>
+<div id="pdfit" role="group" aria-label="Fit the page to the screen">
+  <button type="button" id="pdfitc" title="Hide the long help sentences and tighten the boxes">📐 Compact</button>
+  <button type="button" data-z="100">100%</button><button type="button" data-z="90">90%</button><button type="button" data-z="80">80%</button>
+</div>
+<script>
+// v75 (2026-12-03): fit the Station to the screen (see #pdfitcss). Static grey help lines are tagged once at load; live messages are never hidden.
+(function(){
+  var KEY = 'pdFit', st = { c: true, z: 90 };
+  try { var o = JSON.parse(localStorage.getItem(KEY) || '{}'); if (typeof o.c === 'boolean') st.c = o.c; if ([100,90,80].indexOf(o.z) >= 0) st.z = o.z; } catch (e) {}
+  document.querySelectorAll('.cardbook div[style*="color:var(--dim)"], .cardbook label span[style*="color:var(--dim)"], #qcard > div[style*="color:var(--dim)"]')
+    .forEach(function (el) { el.classList.add('pdhelp'); });
+  var bar = document.getElementById('pdfit'), cb = document.getElementById('pdfitc');
+  function apply(){
+    document.documentElement.classList.toggle('pdc', !!st.c);
+    document.body.style.zoom = st.z === 100 ? '' : String(st.z / 100);
+    cb.classList.toggle('on', !!st.c); cb.setAttribute('aria-pressed', st.c ? 'true' : 'false');
+    bar.querySelectorAll('button[data-z]').forEach(function (b) { var on = Number(b.dataset.z) === st.z; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {}
+  }
+  cb.onclick = function(){ st.c = !st.c; apply(); };
+  bar.querySelectorAll('button[data-z]').forEach(function (b) { b.onclick = function(){ st.z = Number(b.dataset.z); apply(); }; });
+  apply();
+})();
 </script>
 </body>
 </html>
