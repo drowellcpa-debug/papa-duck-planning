@@ -1,0 +1,2 @@
+-- 2026-12-03: pipeline.level_fix - the 'needs a Level' blast-off stop never fires for a book whose ident.audience starts with 'adult' or with answers.level_na = 'true'.
+--   Cause: PD-6467 MAD's Cradle to Grave Primer (1973 adult humor) matched the word 'primer'. PD-6467 flag removed, level_na set.
