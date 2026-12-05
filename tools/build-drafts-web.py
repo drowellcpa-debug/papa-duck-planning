@@ -24,7 +24,8 @@ rep('''      const r = await mcp.callTool(SUPA, "execute_sql", { project_id: PRO
 
 # 2) Book Station photos: public storage address (no connector, no database read)
 rep('''  if (pid.indexOf("blob:") === 0) {   // Book Station photo — a copy is kept in the database for this page''',
-'''  if (/^https:\\/\\/[a-z0-9]+\\.supabase\\.co\\/storage\\/v1\\/object\\/public\\//.test(String(p.url || ""))) {
+'''  // 2026-12-05 ("all of them did not load from the google drive?"): scanned books keep a public copy on imgbb / Cloudinary - show that
+  if (/^https:\\/\\/([a-z0-9]+\\.supabase\\.co\\/storage\\/v1\\/object\\/public\\/|i\\.ibb\\.co\\/|res\\.cloudinary\\.com\\/)/.test(String(p.url || ""))) {
     photoCache[pid] = String(p.url);
     if (!quiet && view.mode === "detail" && current()) renderDetail(current());
     return;

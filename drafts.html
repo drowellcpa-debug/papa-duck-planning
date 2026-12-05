@@ -385,7 +385,6 @@ body.nobar .wrap{padding-bottom:40px}
     <div class="tabs" role="group" aria-label="Which drafts">
       <button class="tab" id="tab-check" aria-pressed="true" data-tab="check">To check <span class="n" id="n-check">0</span></button>
       <button class="tab" id="tab-station" aria-pressed="false" data-tab="station">Book Station <span class="n" id="n-station">0</span></button>
-      <button class="tab" id="tab-hold" aria-pressed="false" data-tab="hold">🦆 Holding <span class="n" id="n-hold">0</span></button>
       <button class="tab" id="tab-sent" aria-pressed="false" data-tab="sent">Sent <span class="n" id="n-sent">0</span></button>
       <button class="tab" id="tab-fba" aria-pressed="false" data-tab="fba">📦 FBA <span class="n" id="n-fba">0</span></button>
       <button class="tab" id="tab-dont" aria-pressed="false" data-tab="dont">Not listing <span class="n" id="n-dont">0</span></button>
@@ -426,10 +425,6 @@ body.nobar .wrap{padding-bottom:40px}
 <div class="binpanel" id="binpanel" hidden role="dialog" aria-label="Bin check"></div>
 
 <script>
-// 2026-11-20: bins 900+ are named holding bins (Papa Duck: sets scanned outside that wait for the office)
-const BIN_NAMES = { 900: "Office Hold" };
-function binName(b) { return BIN_NAMES[Number(b)] || ("Bin " + b); }
-
 (function(){
 "use strict";
 const PROJECT = "gdwxwiwckxthwcsrgywh";
@@ -505,7 +500,7 @@ function justIn(){
   const b = bins.find((x) => x.bin === a.bin) || a, win = b.done >= b.total;
   j.className = "justin" + (win ? " win" : "");
   j.innerHTML = '<div class="ji-h">' + (win ? "🎉 BIN COMPLETE" : "JUST IN") + '</div><div class="ji-d">🦆</div><div class="ji-pd">' + esc(a.pd) + '</div><div class="ji-t">' + esc(a.title || "") + '</div>' +
-    '<div class="ji-b">' + binName(a.bin) + ' · ' + b.done + ' of ' + b.total + '</div>' +
+    '<div class="ji-b">Bin ' + a.bin + ' · ' + b.done + ' of ' + b.total + '</div>' +
     (arrivals.length > 1 ? '<div class="ji-old">' + arrivals.slice(1).map((x) => esc(x.pd)).join(" · ") + '</div>' : "");
   j.hidden = false; void j.offsetWidth; j.classList.add("pop");
 }
@@ -520,10 +515,10 @@ function tttRender(){
   const open = bins.filter((b) => b.done < b.total), won = bins.filter((b) => b.done >= b.total);
   if (tttSel == null || !bins.some((b) => b.bin === tttSel)) tttSel = (open[0] || won[0] || {}).bin ?? null;
   const cur = bins.find((b) => b.bin === tttSel);
-  let h = '<div class="th"><h2>🦆 Tic-Tac-Duck' + (cur ? ' · ' + binName(cur.bin) + ' · ' + cur.done + ' of ' + cur.total : '') + '</h2>' +
+  let h = '<div class="th"><h2>🦆 Tic-Tac-Duck' + (cur ? ' · Bin ' + cur.bin + ' · ' + cur.done + ' of ' + cur.total : '') + '</h2>' +
     '<button class="btn small" type="button" id="tttmin">' + (tttMin ? "Show board" : "Hide board") + '</button></div>';
   if (!tttMin) {
-    if (open.length) h += '<div class="binchips">' + open.map((b) => '<button type="button" class="binchip' + (b.bin === tttSel ? " on" : "") + '" data-ttt="' + b.bin + '">' + binName(b.bin) + " · " + b.done + "/" + b.total + "</button>").join("") + "</div>";
+    if (open.length) h += '<div class="binchips">' + open.map((b) => '<button type="button" class="binchip' + (b.bin === tttSel ? " on" : "") + '" data-ttt="' + b.bin + '">Bin ' + b.bin + " · " + b.done + "/" + b.total + "</button>").join("") + "</div>";
     if (cur) {
       const pct = Math.round(100 * cur.done / Math.max(1, cur.total));
       h += '<div class="binbar2"><i style="width:' + pct + '%"></i></div>';
@@ -553,12 +548,12 @@ function binRender(){
   if (!bins.length) h += '<div class="gwi">No bins with stickered books right now.</div>';
   else {
     h += '<div class="binchips">' + bins.map((b) => '<button type="button" class="binchip' + (b.bin === binSel ? " on" : "") + (b.done >= b.total ? " full" : "") + '" data-bin="' + b.bin + '">' +
-      (b.done >= b.total ? "🎉 " : "") + binName(b.bin) + " · " + b.done + "/" + b.total + "</button>").join("") + "</div>";
+      (b.done >= b.total ? "🎉 " : "") + "Bin " + b.bin + " · " + b.done + "/" + b.total + "</button>").join("") + "</div>";
     if (cur) {
       const pct = Math.round(100 * cur.done / Math.max(1, cur.total));
-      h += '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><b style="font-size:1.2rem">' + binName(cur.bin) + (cur.who ? ' <small style="color:var(--muted);font-weight:600">(' + esc(String(cur.who).replace(/^\w/, (c) => c.toUpperCase())) + ")</small>" : "") + '</b><b>' + cur.done + " of " + cur.total + " 🦆</b></div>" +
+      h += '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><b style="font-size:1.2rem">Bin ' + cur.bin + (cur.who ? ' <small style="color:var(--muted);font-weight:600">(' + esc(String(cur.who).replace(/^\w/, (c) => c.toUpperCase())) + ")</small>" : "") + '</b><b>' + cur.done + " of " + cur.total + " 🦆</b></div>" +
         '<div class="binbar2"><i style="width:' + pct + '%"></i></div>';
-      if (cur.done >= cur.total) h += '<div class="binwin">🎉🦆 ' + binName(cur.bin) + " is complete — every book made it to Drafts!</div>";
+      if (cur.done >= cur.total) h += '<div class="binwin">🎉🦆 Bin ' + cur.bin + " is complete — every book made it to Drafts!</div>";
       const sq = (it, extra) => '<div class="sq ' + (extra ? "extra " : "") + (it.state === "waiting" ? "waiting" : it.state === "pulled" ? "pulled" : "done") + '" title="' + esc(BIN_WORD[it.state] || "") + '">' +
         '<div class="mk">' + (BIN_MARK[it.state] || "⬜") + '</div><div class="pd">' + esc(String(it.pd || "").replace(/^PD-/, "")) + '</div><div class="tt">' + esc(it.title || "") + "</div></div>";
       h += '<div class="ttt">' + (cur.items || []).map((it) => sq(it, false)).join("") + "</div>";
@@ -715,18 +710,10 @@ async function save(id, patch){
 function bucket(d){
   if (d.status === "fba") return "fba";            // Amazon FBA only - its own tab, never in blast off
   if (d.archived_at || (d.status === "sent" && d.built_at)) return "archive";   // cleared at blast off - fresh start each day
-  // 2026-11-25 Papa Duck: "If its not their time it should wisk it away to holding for future date in a section in this drafts"
-  if (isHeld(d)) return "hold";
   if (d.status === "sent") return "sent";
   if (d.status === "dont_list") return "dont";
   if (d.status === "failed" || d.status === "processing") return "problem";
   return d.source === "station" ? "station" : "check";
-}
-// same test as pipeline.on_hold(): on the Hold Shelf and not released yet (📚 List it now / its season sets release = yes)
-function isHeld(d){
-  if (!d || d.built_at || d.status === "dont_list" || d.status === "fba" || d.status === "failed" || d.status === "processing") return false;
-  const bd = (d.answers && d.answers.bd) || {};
-  return d.location === "Hold Shelf" && String(bd.release || "") !== "yes";
 }
 function latest(d){ return (d && Array.isArray(drafts) && drafts.find((x) => x.id === d.id)) || d; }   // v59: a screen built before a save can hold an old copy of the draft
 function merged(d){
@@ -774,22 +761,13 @@ async function setAudOk(d, v){
     if (view.mode === "detail" && current()) renderDetail(current()); }
   catch (err){ const x = explain(err, SUPA); setNotice(x.kind, x.text); window.scrollTo(0, 0); }
 }
-// 2026-11-29 Papa Duck (PD-6378 "Block 1 has eBay-forbidden words" showed only on the Launch Pad): "yes but also does not allow me
-//   to enter the pd number until addressed". A description that failed Claude's checks now shows ⚠️ on the card, and the PD number
-//   can't be typed (so the book can't be sent) until it is fixed.
-function descFail(d){
-  const pr = (d && d.pricing) || {};
-  if (!d || d.price_stale || d.built_at || !Array.isArray(pr.checks_failed) || !pr.checks_failed.length) return "";
-  return String(pr.checks_failed[0] || "the description failed its checks");
-}
 function missingFor(d){
   d = latest(d);   // v59 (2026-11-01): answers saved while he typed the PD showed again as "Answer: ..." - always check the newest saved copy
   const m = merged(d), out = [];
-  if (descFail(d)) out.push("⚠️ Description problem - tell Claude: " + descFail(d));
   if (!audOf(d)) out.push("Family-friendly check (runs on its own, about a minute)");
   else if (audNeedsOk(d)) out.push("Your OK on the ⚠️ family-friendly flag (OK to list, or Don't list)");
   const pd = normPd(m.pd);
-  if (!/^PD-\d{4,5}[A-Z]?$/.test(pd)) out.push("PD number");   // 2026-11-30: PD-10000+ printed labels
+  if (!/^PD-\d{4}[A-Z]?$/.test(pd)) out.push("PD number");
   else if (d.status === "drafted" && normPd((edits[d.id] || {}).pd2 || "") !== pd) out.push((edits[d.id] || {}).pd2 ? "The two PD numbers don't match — check the label" : "Type the PD number a second time to confirm");
   if (!(Number(m.weight_lb) > 0)) out.push("Weight");
   const ov = (edits[d.id] || {}).price_override !== undefined ? (edits[d.id] || {}).price_override : d.price_override;
@@ -800,7 +778,7 @@ function missingFor(d){
 function normPd(v){
   let s = String(v || "").toUpperCase().replace(/\s+/g, "");
   s = s.replace(/^PD-?(?=\d)/, "");   // 2026-10-31: "PD-161" and "161" are the same number (3-digit non-book PDs never matched)
-  if (/^\d{3,5}[A-Z]?$/.test(s)) { const L = (s.match(/[A-Z]$/) || [""])[0]; s = "PD-" + s.replace(/[A-Z]$/, "").padStart(4, "0") + L; }
+  if (/^\d{3,4}[A-Z]?$/.test(s)) { const L = (s.match(/[A-Z]$/) || [""])[0]; s = "PD-" + s.replace(/[A-Z]$/, "").padStart(4, "0") + L; }
   if (/^PD\d/.test(s)) s = "PD-" + s.slice(2);
   return s;
 }
@@ -832,11 +810,11 @@ function isMedia(d){
 // ---------- render ----------
 function render(){
   const all = list();
-  const counts = { check: 0, station: 0, hold: 0, sent: 0, fba: 0, dont: 0, problem: 0, archive: 0 };
+  const counts = { check: 0, station: 0, sent: 0, fba: 0, dont: 0, problem: 0, archive: 0 };
   all.forEach((d) => counts[bucket(d)]++);
   Object.keys(counts).forEach((k) => { $("n-" + k).textContent = counts[k]; });
   document.querySelectorAll(".tab").forEach((b) => b.setAttribute("aria-pressed", b.dataset.tab === tab ? "true" : "false"));
-  const waiting = all.filter((d) => d.status === "sent" && !d.built_at && !isHeld(d)).length;   // held books never go out at blast off
+  const waiting = all.filter((d) => d.status === "sent" && !d.built_at).length;
   $("bartxt").innerHTML = blastConfirm
     ? "Send <b>" + waiting + "</b> book" + (waiting === 1 ? "" : "s") + " to blast off?"
     : "<b>" + waiting + "</b> sent, waiting for blast off";
@@ -881,7 +859,6 @@ function renderList(){
   if (!items.length) {
     const msg = { check: "Nothing to check right now. Fill a P folder in PapaDuck Inbox and its draft shows up here a few minutes later.",
                   station: "Nothing from the Book Station yet. Upload a book there and press 📤 Send to Drafts — it shows up here.",
-                  hold: "Nothing waiting for its season. Vinted buys that are not ready yet move here on their own.",
                   sent: "No books sent yet.", dont: "Nothing set aside for Goodwill, trash or Don't list.", problem: "No problems.", archive: "Nothing archived yet. Blast off moves listed, Not listing and Problem books here." }[tab];
     $("main").innerHTML = justHtml() + '<p class="empty">' + (q ? "No draft matches “" + esc(q) + "”." : msg) + "</p>";
     wireFbaCards();
@@ -893,7 +870,6 @@ function renderList(){
     '<div class="scanhead"><span>' + esc(g.scan) + "</span>" + runSummary(g.rows) + "</div>" +
     '<div class="rows">' + g.rows.map(rowHtml).join("") + "</div>").join("");
   if (tab === "check" || tab === "station") { $("main").insertAdjacentHTML("afterbegin", justHtml()); wireFbaCards(); }
-  if (tab === "hold") $("main").insertAdjacentHTML("afterbegin", '<p class="muted" style="margin:0 0 10px">🦆 These books wait here, out of blast off, until their price is right. Prices are checked every morning. When one is ready it shows in the red urgent list on the Launch Pad - tap 📚 List it now and it comes back to go out with your next blast off.</p>');
   const nr = items.filter((d) => d.amazon && d.amazon.status === "restricted" && !d.built_at).length;
   if (nr) {
     $("main").insertAdjacentHTML("afterbegin", '<div class="amzall"><button type="button" id="amzall">🔄 Got Amazon approvals? Recheck all ' + nr + ' restricted books</button></div>');
@@ -979,20 +955,9 @@ function etsyChip(d){
   if (r.rec) return '<span class="chip etsyrec" title="' + esc(r.why || "") + '">★ Etsy OK · recommended</span>';
   return '<span class="chip etsyok" title="' + d.etsy_year + ' — old enough for Etsy. Open the book to switch Etsy ON.">✓ Etsy OK · ' + d.etsy_year + '</span>';
 }
-/* 2026-11-26 Papa Duck: "when we decided not to list amazon when there is no barcode can you make it not show as ok to select, put Rule by it with an ikon".
-   Rule CV (2026-11-14): Amazon is for barcode books only - same test as pipeline.has_barcode() (the database forces amazon_on off). */
-function hasBarcode(d){
-  const i = merged(d).ident || {};
-  const isbn = String(i.isbn || "").replace(/ISBN[- ]?1[03]/gi, "").replace(/[- ]/g, "");
-  const upc = String(i.upc || "").replace(/[- ]/g, "");
-  return /(^|[^0-9])(97[89][0-9]{10}|[0-9]{9}[0-9Xx])([^0-9]|$)/.test(isbn) || /(^|[^0-9])([0-9]{12,13})([^0-9]|$)/.test(upc);
-}
-const RULE_CV = "📏 Rule CV: no barcode, no Amazon";
-const RULE_CV_WHY = "Rule CV (Nov 14): Amazon is for barcode books only. Vintage and no-barcode copies go to eBay, Etsy and AbeBooks - an old copy gets matched to a modern reprint and Amazon flags a pricing error.";
 /* v33 (2026-10-01): Amazon - can he list it in this condition, and is it worth it. Filled by Dispatch v26 on his PC. */
 function amzChip(d){
   const a = d.amazon; if (!a) return "";
-  if (a.status === "ok" && !hasBarcode(d)) return '<span class="chip amznone" title="' + esc(RULE_CV_WHY) + '">' + RULE_CV + "</span>";
   if (a.status === "restricted") return '<span class="chip amzno" title="' + esc(((a.reasons||[])[0]||{}).message || "") + '">🚫 Amazon restricted</span>';
   if (a.status === "not_on_amazon") return '<span class="chip amznone" title="No Amazon page (no ASIN)">Not on Amazon</span>';
   if (a.status !== "ok") return "";
@@ -1056,7 +1021,7 @@ async function recheckAmazon(id){
 }
 /* v46 (2026-10-24, his ask: "if the status for amazon is good or better ... auto list on for only non fba. I still want to decide on fba"):
    automatic ON = Amazon says OK to list AND the fit is Good. Never automatic for a book going to FBA - FBA stays his call. */
-function amzWill(d){ const a = d.amazon || {}; if (a.status !== "ok") return false; if (!hasBarcode(d)) return false; if (d.amazon_on === false) return false; if (d.amazon_on === true) return true;
+function amzWill(d){ const a = d.amazon || {}; if (a.status !== "ok") return false; if (d.amazon_on === false) return false; if (d.amazon_on === true) return true;
   if (merged(d).channel === "fba" || d.status === "fba") return false; return /^(Good|OK)/.test(a.fit || ""); }   // 2026-10-24: OK fit too ("yes still list")
 async function setAmazon(d, v){
   if (example){ toast("This is the example card. Nothing is saved."); return; }
@@ -1076,7 +1041,6 @@ function amzAddHtml(d, locked){
   if (a.status === "restricted") return h + '<span class="alock">🔒 Restricted in this condition</span>' + re + '</div>';
   if (a.status === "not_on_amazon") return h + '<span class="alock">🔒 Not on Amazon (no page)</span>' + re + '</div>';
   if (a.status !== "ok") return h + '<span class="alock">🔒 Amazon check failed</span>' + re + '</div>';
-  if (!hasBarcode(d)) return h + '<span class="alock" title="' + esc(RULE_CV_WHY) + '">' + RULE_CV + '</span><span class="small"> Type the ISBN in the details if the book has one.</span></div>';
   const dis = locked && d.built_at ? " disabled" : "";
   return h + '<span class="seg"><button type="button" class="aon" data-amz="on" aria-pressed="' + on + '"' + dis + '>Amazon ON</button>' +
     '<button type="button" data-amz="off" aria-pressed="' + !on + '"' + dis + '>Off</button></span>' +
@@ -1087,7 +1051,6 @@ function amzBoxHtml(d){
   if (!a) return '<div class="amzbox"><h4>🛒 Amazon</h4><span class="small">Checking Amazon now — the answer shows here in about a minute.</span></div>';
   const row = (k, v) => v == null || v === "" ? "" : "<tr><td>" + esc(k) + "</td><td><b>" + v + "</b></td></tr>";
   const money = v => v == null ? null : "$" + Number(v).toFixed(2);
-  if (a.status === "ok" && !hasBarcode(d)) return '<div class="amzbox"><h4>🛒 Amazon — ' + RULE_CV + '</h4><div class="small">' + esc(RULE_CV_WHY) + '</div></div>';
   let h = '<div class="amzbox"><h4>🛒 Amazon — ' + (a.status === "ok" ? "✓ you can list it (" + esc(a.grade || "") + ")" : a.status === "restricted" ? "🚫 restricted in " + esc(a.grade || "this condition") : a.status === "not_on_amazon" ? "not on Amazon" : "check failed") + "</h4>";
   if (a.status === "restricted") h += (a.reasons || []).map(r => '<div class="small">' + esc(r.message) + (r.link ? ' — <a href="' + esc(r.link) + '" target="_blank" rel="noopener">request approval</a>' : "") + "</div>").join("");
   if (a.status === "not_on_amazon" || a.status === "error") h += '<div class="small">' + esc(a.note || "") + "</div>";
@@ -1134,8 +1097,6 @@ function rowHtml(d){
   const miss = d.status === "drafted" ? missingFor(d) : [];
   const nq = (d.questions || []).filter((q, i) => !isStd(q) && !String(merged(d).answers[i] || "").trim()).length;
   let chips = "";
-  if (descFail(d)) chips += '<span class="chip aud" title="' + esc(descFail(d)) + '">⚠️ Needs a look: description</span>';
-  if (isHeld(d)) chips += '<span class="chip">🦆 Waiting for its season</span>' + (d.status === "drafted" ? '<span class="chip">Still to check</span>' : "");
   if (d.status === "failed") chips += '<span class="chip bad">Upload problem</span>';
   else if (d.status === "processing") chips += '<span class="chip">Working…</span>';
   else if (d.status === "dont_list") chips += '<span class="chip bad">' + esc(NOT_LISTING[d.channel] || "Don't list") + "</span>";
@@ -1162,7 +1123,7 @@ function rowHtml(d){
     chips += nq ? '<span class="chip q">' + nq + " question" + (nq === 1 ? "" : "s") + "</span>" : (miss.length || d.price_stale ? "" : '<span class="chip ok">✅ Ready — tap Send</span>');
   }
   if (d.location && d.location !== "Garage") chips += '<span class="chip">📍 ' + esc(d.location) + "</span>";
-  if (d.bin) chips += '<span class="chip">📦 ' + esc(binName(d.bin)) + "</span>";   // 2026-11-12 "add Bin#"
+  if (d.bin) chips += '<span class="chip">📦 Bin ' + esc(d.bin) + "</span>";   // 2026-11-12 "add Bin#"
   // 2026-11-14 Papa Duck: "if it cant decide on price it should be listed, flag it, and have it show flagged on drafts"
   if ((d.answers || {}).price_flag && d.status !== "sent" && d.price_override == null) chips += '<span class="chip q" title="' + esc(d.answers.price_flag) + '">🚩 Price check: ' + esc(d.answers.price_flag) + "</span>";
   // v56 (2026-10-31): Papa Duck "also list the cost that i paid for it if known"
@@ -1246,7 +1207,6 @@ function buyerShow(d){
   $("buyer").innerHTML = h;
 }
 function renderDetail(d){
-  window.pdChatCur = d;   // PDCHAT v1: the open book goes with a chat message
   setNotice(example ? "info" : null, example ? "<b>Example card.</b> Nothing here is saved." : "");
   const m = merged(d), id = m.ident, locked = d.status === "sent" || d.status === "dont_list" || d.status === "fba";
   const photos = m.photos;
@@ -1294,11 +1254,10 @@ function renderDetail(d){
   // where it goes
   if (!locked || d.status === "sent"){
     h += '<section class="sec"><h3>Where does it go?</h3><div class="seg" role="group" aria-label="Channel">' +
-         CHANNELS.map((c) => { const cv = (c[0] === "fba" || c[0] === "amazon") && m.channel !== c[0] && !hasBarcode(d);   // Rule CV
-           const fb = cv ? "" : c[0] === "fba" && m.channel !== "fba" ? fbaBlock(d) : "";
-           const ff = c[0] === "fba" && !fb && !cv ? fbaFit(d) : null;
-           return '<button type="button" data-chan="' + c[0] + '" aria-pressed="' + (m.channel === c[0]) + '"' + (locked || fb || cv ? " disabled" : "") + (cv ? ' title="' + esc(RULE_CV_WHY) + '"' : fb ? ' title="' + esc("FBA locked: " + fb) + '"' : ff ? ' title="' + esc(ff.why) + '"' : "") + ">" + c[1] +
-             (cv ? " 📏" : fb ? " 🔒" : ff ? (ff.level === "good" ? " 🟢" : ff.level === "maybe" ? " 🟡" : " 🔴") : "") + "</button>"; }).join("") + "</div>";
+         CHANNELS.map((c) => { const fb = c[0] === "fba" && m.channel !== "fba" ? fbaBlock(d) : "";
+           const ff = c[0] === "fba" && !fb ? fbaFit(d) : null;
+           return '<button type="button" data-chan="' + c[0] + '" aria-pressed="' + (m.channel === c[0]) + '"' + (locked || fb ? " disabled" : "") + (fb ? ' title="' + esc("FBA locked: " + fb) + '"' : ff ? ' title="' + esc(ff.why) + '"' : "") + ">" + c[1] +
+             (fb ? " 🔒" : ff ? (ff.level === "good" ? " 🟢" : ff.level === "maybe" ? " 🟡" : " 🔴") : "") + "</button>"; }).join("") + "</div>";
     if (m.channel === "fba") h += '<div class="fbabox"><div class="fw" style="color:var(--ink)"><b>📦 Amazon FBA only.</b> At blast off it is listed on Amazon (fulfilled by Amazon) and its sticker waits in <b>Dispatch → Ready to print</b>. It does not go to eBay, AbeBooks or Etsy.</div>' + fbaFitHtml(d) + '</div>';
     else if (m.channel !== "amazon") h += amzAddHtml(d, locked);
     if (!locked) h += '<div class="seg" style="margin-top:8px" role="group" aria-label="Not listing"><button type="button" class="notlist" data-not="dont_list">Don\'t list this book</button><button type="button" class="notlist" data-not="goodwill">Goodwill</button><button type="button" class="notlist" data-not="vinted" style="color:#7b3fa0;border-color:#7b3fa0">🛍️ Vinted box</button><button type="button" class="notlist" data-not="trash">Throw away</button></div>';
@@ -1308,14 +1267,8 @@ function renderDetail(d){
     h += "</section>";
     h += '<section class="sec"><h3>Where is it kept?</h3><div class="seg" role="group" aria-label="Location">' +
          ["Garage", "Storage", "Office", "Hold Shelf"].map((l) => '<button type="button" data-loc="' + l + '" aria-pressed="' + (m.location === l) + '"' + (d.built_at ? " disabled" : "") + ">" + (l === "Hold Shelf" ? "📦 Hold Shelf" : l) + "</button>").join("") + "</div>" +
-         (m.location === "Hold Shelf" ? '<p class="muted" style="margin:6px 0 0">🦆 It waits in the 🦆 Holding section, out of blast off, until its selling season.</p>' : "") + "</section>";
+         (m.location === "Hold Shelf" ? '<p class="muted" style="margin:6px 0 0">🦆 Bargain Duck book: it stays out of blast off until its selling season, then goes out on its own.</p>' : "") + "</section>";
   }
-
-  // which bin (2026-11-22, "I need a way to change the bin when it gets to draft")
-  h += '<section class="sec"><h3>📦 Which bin is it in?</h3><p style="margin:0 0 8px">Now: <b>' + (d.bin ? esc(binName(d.bin)) : "no bin yet") + '</b></p>' +
-       '<div class="seg" role="group" aria-label="Bin"><button type="button" id="binoffice"' + (d.bin === 900 ? ' aria-pressed="true"' : "") + '>🏢 Office Hold</button></div>' +
-       '<div style="display:flex;gap:8px;margin-top:8px;align-items:center"><input id="binnum" type="number" inputmode="numeric" min="1" max="899" placeholder="Bin #" style="width:110px;font-size:1.05rem;padding:8px;border:2px solid #ccc;border-radius:10px"><button type="button" class="btn small" id="binmove">Move to this bin</button></div>' +
-       '<p class="muted" id="binmsg" style="margin:6px 0 0"></p></section>';
 
   // editable details
   const f = (k, label, v) => '<div class="field"><label class="label" for="f-' + k + '">' + label + '</label><input id="f-' + k + '" data-k="' + k + '" value="' + esc(v || "") + '"' + (locked ? " disabled" : "") + "></div>";
@@ -1374,9 +1327,8 @@ function renderDetail(d){
        '<button type="button" id="qplus" aria-label="One more copy"' + (d.built_at ? " disabled" : "") + ">+</button></div>" +
        '<div id="qtynote" style="color:var(--muted);font-size:.82rem;margin-top:4px">' + qtyNote(d) + "</div></div>" +
        '<div><label class="label" for="f-pd">PD number</label><div class="pdin"><span>PD-</span><input id="f-pd" inputmode="numeric" autocomplete="off" placeholder="2940" value="' +
-       esc(String(m.pd || "").replace(/^PD-?/i, "")) + '"' + (locked || descFail(d) ? " disabled" : "") + "></div>" +
-       (descFail(d) && !locked ? '<div class="notice warn" style="margin-top:10px">⚠️ The PD number is locked until the description is fixed: ' + esc(descFail(d)) + ". Tell Claude, or change the grade.</div>" : "") +
-       (locked || descFail(d) ? "" : (audLow ? '<div style="margin-top:10px">' + audHtml(d, false) + "</div>" : "") + '<label class="label" for="f-pd2" style="margin-top:10px">Type it again to confirm</label><div class="pdin"><span>PD-</span><input id="f-pd2" inputmode="numeric" autocomplete="off" placeholder="same number" value="' +
+       esc(String(m.pd || "").replace(/^PD-?/i, "")) + '"' + (locked ? " disabled" : "") + "></div>" +
+       (locked ? "" : (audLow ? '<div style="margin-top:10px">' + audHtml(d, false) + "</div>" : "") + '<label class="label" for="f-pd2" style="margin-top:10px">Type it again to confirm</label><div class="pdin"><span>PD-</span><input id="f-pd2" inputmode="numeric" autocomplete="off" placeholder="same number" value="' +
          esc(String((edits[d.id] || {}).pd2 || "").replace(/^PD-?/i, "")) + '"></div><div id="pdmatch" class="pdmatch">' + pdMatchText(d) + "</div>") +
        "</div></section>";
 
@@ -1660,20 +1612,6 @@ function wireDetail(d){
   document.querySelectorAll("[data-amz]").forEach((b) => b.onclick = () => setAmazon(d, b.dataset.amz === "on" ? true : b.dataset.amz === "off" ? false : null));
   document.querySelectorAll("[data-amzre]").forEach((b) => b.onclick = () => recheckAmazon(d.id));
   document.querySelectorAll("[data-loc]").forEach((b) => b.onclick = () => { edit(d).location = b.dataset.loc; renderDetail(d); autoSave(d); });
-  const binSet = async (n) => {
-    const msg = $("binmsg"); if (!n || n < 1 || n > 999) { msg.textContent = "Type a bin number first."; return; }
-    msg.textContent = "Moving…";
-    try {
-      const rows = await sql("select pipeline.draft_bin_set(" + Number(d.id) + ", " + Number(n) + ", 'papa') as r");
-      const r = rows[0] && rows[0].r;
-      if (!r || !r.ok) { msg.textContent = "Couldn't move it: " + ((r && r.error) || "no answer"); return; }
-      d.bin = Number(n); renderDetail(d);
-      if ($("binmsg")) $("binmsg").textContent = "✅ Moved to " + binName(n) + ". Airtable will catch up on its own.";
-    } catch (e) { msg.textContent = "Couldn't move it: " + (e.message || e); }
-  };
-  if ($("binoffice")) $("binoffice").onclick = () => binSet(900);
-  if ($("binmove")) $("binmove").onclick = () => binSet(Number($("binnum").value));
-  if ($("binnum")) $("binnum").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); binSet(Number($("binnum").value)); } };
   document.querySelectorAll("input[data-k]").forEach((el) => { el.oninput = () => { (edit(d).ident = edit(d).ident || {})[el.dataset.k] = el.value; }; el.onchange = () => autoSave(d); });
   document.querySelectorAll("[data-grade]").forEach((b) => b.onclick = () => { (edit(d).ident = edit(d).ident || {}).grade = b.dataset.grade; renderDetail(d); autoSave(d); });
   const noteSet = (notes, skipped) => { const e = edit(d).ident = edit(d).ident || {}; e.condition_notes = notes; e.condition_skipped = skipped; noteEditing = null; renderDetail(d); refreshCheck(d); autoSave(d); };
@@ -1864,7 +1802,8 @@ async function loadPhoto(p, quiet){
   if (!p || !mcp || photoCache[p.drive_id]) return;
   const pid = String(p.drive_id || "");
   if (pid.indexOf("none:") === 0) { photoCache[pid] = "error"; return; }
-  if (/^https:\/\/[a-z0-9]+\.supabase\.co\/storage\/v1\/object\/public\//.test(String(p.url || ""))) {
+  // 2026-12-05 ("all of them did not load from the google drive?"): scanned books keep a public copy on imgbb / Cloudinary - show that
+  if (/^https:\/\/([a-z0-9]+\.supabase\.co\/storage\/v1\/object\/public\/|i\.ibb\.co\/|res\.cloudinary\.com\/)/.test(String(p.url || ""))) {
     photoCache[pid] = String(p.url);
     if (!quiet && view.mode === "detail" && current()) renderDetail(current());
     return;
@@ -2234,122 +2173,5 @@ render();
   load();
 })();
 })();
-</script>
-<!-- PDCHAT v1 (2026-12-01): shared in-app chat "Sr Grandpa Duck" - same thread in the Book Station, Drafts and Launch Pad.
-     Papa Duck: "can we talk in the app and be able to have a conversation thread pop up" / "keep us on the same page" / "all three" / "build it the safe way".
-     Talk and save only: the duck-chat cloud function reads facts and writes chat rows; it never changes a listing. Claude reads the thread every session.
-     Each page sets window.PDCHAT_APP and (optionally) window.pdChatAbout = () => ({pd, title, note}). -->
-<style>
-#pdchat-btn{position:fixed;right:16px;bottom:16px;z-index:99990;width:60px;height:60px;border-radius:50%;border:0;background:#1f7791;color:#fff;font-size:28px;box-shadow:0 4px 14px rgba(0,0,0,.3);cursor:pointer}
-#pdchat-btn:focus-visible{outline:3px solid #e0b84a;outline-offset:2px}
-#pdchat{position:fixed;right:16px;bottom:88px;z-index:99991;width:min(400px,calc(100vw - 32px));height:min(72vh,620px);display:none;flex-direction:column;background:#fff;color:#1b1b1b;border:2px solid #1f7791;border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.35);font:15px/1.4 system-ui,-apple-system,Segoe UI,Arial,sans-serif}
-#pdchat.open{display:flex}
-#pdchat .pc-h{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#1f7791;color:#fff;border-radius:11px 11px 0 0}
-#pdchat .pc-h b{flex:1;font-size:16px}
-#pdchat .pc-h small{display:block;font-weight:400;opacity:.85;font-size:12px}
-#pdchat .pc-x{background:transparent;border:0;color:#fff;font-size:22px;min-width:44px;min-height:44px;cursor:pointer}
-#pdchat .pc-list{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px;background:#f4f8fa}
-#pdchat .pc-m{max-width:86%;padding:8px 10px;border-radius:12px;white-space:pre-wrap;word-wrap:break-word}
-#pdchat .pc-m.papa{align-self:flex-end;background:#dff1f7;border:1px solid #9cc6d3}
-#pdchat .pc-m.duck{align-self:flex-start;background:#fff;border:1px solid #d7dde0}
-#pdchat .pc-meta{font-size:11px;color:#5d6b72;margin-top:3px}
-#pdchat .pc-saved{display:inline-block;margin-top:4px;font-size:12px;font-weight:700;color:#8a5a00;background:#fff8e1;border:1px solid #e0b84a;border-radius:6px;padding:1px 6px}
-#pdchat .pc-about{padding:6px 10px;font-size:13px;background:#fff8e1;border-top:1px solid #eadfb8;display:none;align-items:center;gap:6px}
-#pdchat .pc-about.on{display:flex}
-#pdchat .pc-about span{flex:1}
-#pdchat .pc-about button{border:0;background:transparent;font-size:16px;min-width:36px;min-height:36px;cursor:pointer}
-#pdchat form{display:flex;gap:6px;padding:8px;border-top:1px solid #d7dde0}
-#pdchat textarea{flex:1;resize:none;height:60px;font:inherit;padding:6px 8px;border:1px solid #9cc6d3;border-radius:8px}
-#pdchat .pc-send{min-width:64px;min-height:44px;border:0;border-radius:10px;background:#1f7791;color:#fff;font-weight:800;cursor:pointer}
-#pdchat .pc-send:disabled{opacity:.55}
-#pdchat .pc-err{color:#a11;font-size:13px;padding:0 10px 6px}
-@media (prefers-color-scheme: dark){
-  #pdchat{background:#1d2326;color:#eef2f4;border-color:#5fb3cc}
-  #pdchat .pc-list{background:#151a1c}
-  #pdchat .pc-m.papa{background:#1f4a57;border-color:#2f6d80}
-  #pdchat .pc-m.duck{background:#252c30;border-color:#3a4449}
-  #pdchat .pc-meta{color:#a9b6bc}
-  #pdchat textarea{background:#151a1c;color:#eef2f4;border-color:#2f6d80}
-  #pdchat .pc-about{background:#3a321b;border-color:#5a4c22}
-  #pdchat .pc-saved{background:#3a321b;color:#f0c86a}
-}
-</style>
-<button type="button" id="pdchat-btn" aria-label="Open chat with Sr Grandpa Duck" title="Chat with Sr Grandpa Duck">💬</button>
-<section id="pdchat" role="dialog" aria-label="Sr Grandpa Duck chat">
-  <div class="pc-h"><b>🦆 Sr Grandpa Duck<small>One chat for Book Station, Drafts and Launch Pad · Claude reads it too</small></b><button type="button" class="pc-x" aria-label="Close chat">✕</button></div>
-  <div class="pc-list" aria-live="polite"></div>
-  <div class="pc-about"><span></span><button type="button" aria-label="Don't send what's on screen">✕</button></div>
-  <div class="pc-err" role="alert"></div>
-  <form><label for="pdchat-in" style="position:absolute;left:-9999px">Message</label><textarea id="pdchat-in" placeholder="Ask anything, or tell Claude something…"></textarea><button type="submit" class="pc-send">Send</button></form>
-</section>
-<script>
-(function(){
-  const URL_ = 'https://gdwxwiwckxthwcsrgywh.supabase.co/functions/v1/duck-chat';
-  const box = document.getElementById('pdchat'), btn = document.getElementById('pdchat-btn');
-  const list = box.querySelector('.pc-list'), form = box.querySelector('form'), inp = box.querySelector('textarea');
-  const send = box.querySelector('.pc-send'), err = box.querySelector('.pc-err'), ab = box.querySelector('.pc-about');
-  let aboutOn = true, busy = false;
-  const pass = () => { try { return localStorage.getItem('pdStationPass') || ''; } catch(e){ return ''; } };
-  const app = () => String(window.PDCHAT_APP || document.title || 'app');
-  function about(){
-    if (!aboutOn || typeof window.pdChatAbout !== 'function') return {};
-    try { const a = window.pdChatAbout() || {}; const o = {}; if (a.pd) o.pd = String(a.pd).slice(0, 12); if (a.title) o.title = String(a.title).slice(0, 160); if (a.note) o.note = String(a.note).slice(0, 500); return o; } catch(e){ return {}; }
-  }
-  function showAbout(){
-    const a = about(); const t = [a.pd, a.title].filter(Boolean).join(' · ');
-    ab.classList.toggle('on', !!t); ab.querySelector('span').textContent = t ? '📎 About: ' + t : '';
-  }
-  ab.querySelector('button').onclick = () => { aboutOn = false; showAbout(); };
-  async function call(body){
-    if (!pass()) throw new Error('Open this page once with your passcode first.');
-    const r = await fetch(URL_, { method: 'POST', headers: { 'content-type': 'application/json', 'x-station-pass': pass() }, body: JSON.stringify(body) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok || !j.ok) throw new Error(j.error === 'bad_passcode' ? 'Passcode not accepted - reopen the page and enter it.' : (j.error || ('HTTP ' + r.status)));
-    return j.rows || [];
-  }
-  function render(rows){
-    list.textContent = '';
-    if (!rows.length) { const d = document.createElement('div'); d.className = 'pc-m duck'; d.textContent = "Hi! I'm Sr Grandpa Duck. Ask me anything about a book or the apps, or tell me something for Claude - I save it all, and Claude reads this chat every time you two meet."; list.appendChild(d); }
-    rows.forEach((m) => {
-      const d = document.createElement('div'); d.className = 'pc-m ' + (m.who === 'papa' ? 'papa' : 'duck');
-      const t = document.createElement('div'); t.textContent = m.body; d.appendChild(t);
-      if (m.who === 'duck' && m.for_claude) { const s = document.createElement('span'); s.className = 'pc-saved'; s.textContent = '📌 Saved for Claude'; d.appendChild(s); }
-      const meta = document.createElement('div'); meta.className = 'pc-meta';
-      let when = ''; try { when = new Date(m.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); } catch(e){}
-      const pd = m.about && m.about.pd ? ' · ' + m.about.pd : '';
-      meta.textContent = (m.who === 'papa' ? 'You' : '🦆') + ' · ' + (m.app || '') + pd + (when ? ' · ' + when : '');
-      d.appendChild(meta); list.appendChild(d);
-    });
-    list.scrollTop = list.scrollHeight;
-  }
-  async function load(){ err.textContent = ''; try { render(await call({ op: 'list' })); } catch(e){ err.textContent = e.message; } }
-  btn.onclick = () => { const open = !box.classList.contains('open'); box.classList.toggle('open', open); if (open) { aboutOn = true; showAbout(); load(); setTimeout(() => inp.focus(), 50); } };
-  box.querySelector('.pc-x').onclick = () => { box.classList.remove('open'); btn.focus(); };
-  form.onsubmit = async (e) => {
-    e.preventDefault(); if (busy) return;
-    const text = inp.value.trim(); if (!text) return;
-    busy = true; send.disabled = true; err.textContent = '';
-    const mine = document.createElement('div'); mine.className = 'pc-m papa'; mine.textContent = text; list.appendChild(mine);
-    const wait = document.createElement('div'); wait.className = 'pc-m duck'; wait.textContent = '🦆 thinking…'; list.appendChild(wait); list.scrollTop = list.scrollHeight;
-    inp.value = '';
-    try { render(await call({ op: 'say', app: app(), about: about(), body: text })); }
-    catch(e2){ wait.remove(); err.textContent = 'Not sent: ' + e2.message; inp.value = text; }
-    busy = false; send.disabled = false; inp.focus();
-  };
-  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && box.classList.contains('open')) { box.classList.remove('open'); btn.focus(); } });
-  window.pdChatOpen = (a) => { if (a && typeof a === 'object') { const prev = window.pdChatAbout; window.pdChatAbout = () => Object.assign({}, prev ? prev() : {}, a); } if (!box.classList.contains('open')) btn.click(); };
-})();
-</script>
-<!-- /PDCHAT -->
-<style>#pdchat-btn{bottom:96px}#pdchat{bottom:166px;height:min(64vh,560px)}</style>
-<script>
-window.PDCHAT_APP = 'Drafts';
-window.pdChatAbout = function(){
-  const d = window.pdChatCur;
-  if (!d || !document.getElementById('back')) return {};          // only when a book is open
-  const id = (d.ident || {});
-  return { pd: d.pd || '', title: id.title || '' };
-};
 </script>
 </html>
