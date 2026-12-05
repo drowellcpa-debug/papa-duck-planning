@@ -256,18 +256,29 @@
   }
 
   // the listing photos as small JPEGs (max 1400px) - read in this tab, so Vinted never blocks it
+  // v1.9.1 (2026-12-04 "chrome is having problems" + Aw, Snap on a Vinted page): every photo's memory is let go right after it is read
+  //   (bitmap closed, canvas emptied) and the photos are made a little smaller, so checking book after book can't pile memory up.
+  let photoCache = { key: "", out: [] };
   async function photoData(urls) {
+    const key = urls.slice(0, 4).join("|");
+    if (photoCache.key === key) return photoCache.out;            // the second read of the same listing reuses the first
     const out = [];
     for (const u of urls.slice(0, 4)) {
+      let bmp = null, c = null;
       try {
         const blob = await (await fetch(u)).blob();
-        const bmp = await createImageBitmap(blob);
-        const k = Math.min(1, 1400 / Math.max(bmp.width, bmp.height));
-        const c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+        bmp = await createImageBitmap(blob);
+        const k = Math.min(1, 1200 / Math.max(bmp.width, bmp.height));
+        c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
         c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
-        out.push({ data: c.toDataURL("image/jpeg", 0.85).split(",")[1], mt: "image/jpeg" });
-      } catch (_) {}
+        out.push({ data: c.toDataURL("image/jpeg", 0.8).split(",")[1], mt: "image/jpeg" });
+      } catch (_) {
+      } finally {
+        try { if (bmp) bmp.close(); } catch (_) {}
+        if (c) { c.width = 0; c.height = 0; }
+      }
     }
+    photoCache = { key, out };
     return out;
   }
   // v1.7: how the book was identified - so he knows how much to trust it
