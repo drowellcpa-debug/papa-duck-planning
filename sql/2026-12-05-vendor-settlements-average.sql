@@ -1,0 +1,9 @@
+-- 2026-12-05 Papa Duck: "on the papa duck books station where we pick the vendors can you keep one for vintage [Vinted] but combine the others
+--   into Exodus and Estate Auctions. and keep an average rate going, I will keep feeding you new settlements to change that average cost as we go"
+-- pipeline.vendor_settlements (vendor, label, settled_on, total, books, note) - one row per settlement he sends.
+-- pipeline.vendor_avg(vendor) = round(sum(total)/sum(books), 2).
+-- Trigger vendor_settlements_push rewrites the Book Station vendor list (pipeline.station_kv 'pdVendors', a jsonb STRING holding JSON text)
+--   so "Exodus and Estate Auctions" always shows the current average as its price.
+-- Vendor list is now just: Exodus and Estate Auctions (average) + Vinted. pdVendorPick = Exodus and Estate Auctions.
+-- Seeded with history: every Station book with a non-Vinted vendor (count x its cost) -> 1,230 books, $1,677.68, average $1.36.
+-- To add a settlement: insert into pipeline.vendor_settlements (label, settled_on, total, books) values ('NW Auction Block - Longview Estate Part 2', '2026-12-..', 311.04, N);
