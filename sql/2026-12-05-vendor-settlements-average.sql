@@ -7,3 +7,6 @@
 -- Vendor list is now just: Exodus and Estate Auctions (average) + Vinted. pdVendorPick = Exodus and Estate Auctions.
 -- Seeded with history: every Station book with a non-Vinted vendor (count x its cost) -> 1,230 books, $1,677.68, average $1.36.
 -- To add a settlement: insert into pipeline.vendor_settlements (label, settled_on, total, books) values ('NW Auction Block - Longview Estate Part 2', '2026-12-..', 311.04, N);
+-- His counting rule (2026-12-05): "if they dont indicate divide it by 2 per book for average" - a lot with no count on the paper is counted
+--   as (lot bid / $2) items. Added: NW Auction Block Longview Estate Part 2 $311.04 / 105 items; Side Hustle Nov 2026 $59.80 / 26 items.
+--   New average $1.51 (1,361 items, $2,048.52).
