@@ -1,0 +1,5 @@
+-- 2026-12-06 Papa Duck: "always list vinted ones on amazon by default if I can".
+-- Trigger drafts_vinted_amazon_on (BEFORE INSERT OR UPDATE OF amazon): an unbuilt Vinted book (answers.hunter_hold, or Station vendor Vinted)
+-- gets amazon_on = true when Amazon allows it: barcode on the book (rule CV) + amazon.status 'ok' (not restricted) + no Launch Pad
+-- "different edition" off_reason + not FBA / dont_list. Fires only when the Amazon lookup is written, so a manual switch-off in Drafts stands.
+-- Turned on today for 7 held books: PD-0358, 0359, 0361, 0362, 0364, 0365, 0377. Restricted ones (0350, 0352, 0356, 0357, 0367) stay off.
