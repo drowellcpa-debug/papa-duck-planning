@@ -3,3 +3,9 @@
 -- gets amazon_on = true when Amazon allows it: barcode on the book (rule CV) + amazon.status 'ok' (not restricted) + no Launch Pad
 -- "different edition" off_reason + not FBA / dont_list. Fires only when the Amazon lookup is written, so a manual switch-off in Drafts stands.
 -- Turned on today for 7 held books: PD-0358, 0359, 0361, 0362, 0364, 0365, 0377. Restricted ones (0350, 0352, 0356, 0357, 0367) stay off.
+
+-- 15:27 same day, Papa Duck: "if I can list any books and it can go on amazon put it on all books, etc. FBA is the only one I will be selective".
+-- pipeline.launch_amz_will: the "amazon.fit must be Good/OK" gate is REMOVED - every book (not non-book items) goes to Amazon when it has a barcode,
+--   the lookup is ok (not restricted), he did not switch it off, and it is not FBA.
+-- drafts_vinted_amazon_on now applies to ALL books, not just Vinted. FBA stays his manual pick.
+-- Check after: 12 unbuilt books go to Amazon, 5 restricted.
