@@ -585,7 +585,8 @@ html.pdc .poolbox, html.pdc .pdconfirmbox { min-width:0 !important; }
 </head>
 <body>
 <div id="gwbar" style="display:none;position:sticky;top:0;z-index:999;background:#c0392b;color:#fff;padding:10px 14px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.3)"></div>
-<h1>🦆 Papa Duck Book Station v76b ⚡ Direct</h1>
+<h1>🦆 Papa Duck Book Station v77 ⚡ Direct</h1>
+<!-- v77 (2026-12-07): PD label - barcode narrower (63->57vw) so "Bin NN" sits a little more to the left. -->
 <!-- v76b (2026-12-03): after Yes, "📷 Pictured / 🙈 Covered up" (must pick one). Covered = disclose in text only, never the name. -->
 <!-- v76 (2026-12-03): ✍️ "Any writing inside?" Yes / No must be answered before Upload + Send (Yes ticks 🖋️ Inscription). -->
 <!-- v75 (2026-12-03): 📐 Compact + 100/90/80% size buttons (top right, beside the title) so the main areas fit the screen. -->
@@ -2761,7 +2762,7 @@ function printPdLabel(pd, title, bin, test){
     '@page{margin:0}html,body{margin:0;padding:0;width:100vw;height:100vh;overflow:hidden;background:#fff;color:#000}' +
     '.l{box-sizing:border-box;width:100vw;height:100vh;padding:2vh 3vw 3vh;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}' +
     '.n{font:900 ' + big + '/0.92 "Arial Black","Arial",sans-serif;text-align:center;letter-spacing:-.04em;-webkit-text-stroke:.012em #000}' +
-    '.m{display:flex;align-items:center;gap:2.5vw}.m svg{width:63vw;height:24vh;display:block}' +
+    '.m{display:flex;align-items:center;gap:2vw}.m svg{width:57vw;height:24vh;display:block}' +   // v77 2026-12-07 "move the bin number to the left a little" (barcode 63->57vw)
     '.b{font:900 min(13vh,6.5vw)/1 "Arial Black","Arial",sans-serif;white-space:nowrap}' +
     '.t{font:700 min(8.5vh,4.2vw)/1.1 Arial,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
     '</style></head><body><div class="l"><div class="n">' + lblEsc(digits) + '</div>' +
