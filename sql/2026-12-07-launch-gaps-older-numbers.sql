@@ -1,0 +1,10 @@
+-- 2026-12-07 L76 PD check showed "2489 numbers skipped" (PD-0447 to PD-3101, "last night ended at PD-3809").
+-- Cause: PD-3101 (an old book made 10/10) went out with tonight's new ones, and PD-3809 (an old-range relist) was
+-- built last night, so the range stretched across 2,489 unbuilt numbers.
+-- Fix in pipeline.launch_gaps(p_nid) (patched live via pg_get_functiondef + replace):
+--   * "older" = tonight's numbers below the series top whose first draft was made 14+ days before the night.
+--     They are reported as older and left out of hi/lo.
+--   * prev ("last night ended at") = the highest built number BELOW tonight's new block (not the series max).
+--   * A missing number on the Hold Shelf now reads "Holding for season (Hold Shelf)" instead of "in Drafts: sent".
+-- Check: select pipeline.launch_gaps(77) -> from PD-0446 to PD-0450, last_before PD-0445,
+--   missing 0446/0448/0449 holding for season, older [PD-3101], real_gaps 0.
