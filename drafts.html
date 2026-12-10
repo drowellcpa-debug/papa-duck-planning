@@ -332,6 +332,10 @@ body.nobar .wrap{padding-bottom:40px}
 @keyframes jipop{0%{transform:scale(1.25);box-shadow:0 0 0 8px rgba(46,125,50,.35)}100%{transform:scale(1);box-shadow:none}}
 .binchips{display:flex;flex-wrap:wrap;gap:6px}
 .binchip{border:2px solid #8a5a00;background:#fff;color:#8a5a00;border-radius:999px;padding:5px 11px;font-weight:700;cursor:pointer;font-size:.88rem}
+/* 2026-12-09 🦆 Holding tab: month folders down the left side (stacked on top on a phone) */
+.holdwrap{display:flex;gap:16px;align-items:flex-start}.holdmain{flex:1;min-width:0}
+.holdside{flex:0 0 210px;position:sticky;top:8px}.holdside .binchips{flex-direction:column}.holdside .binchip{text-align:left;width:100%}
+@media (max-width:700px){.holdwrap{display:block}.holdside{position:static}.holdside .binchips{flex-direction:row}.holdside .binchip{width:auto}}
 .binchip.on{background:#8a5a00;color:#fff}.binchip.full{border-color:var(--ok);color:var(--ok)}.binchip.full.on{background:var(--ok);color:#fff}
 .ttt{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border:4px solid #3b2a12;border-radius:10px;overflow:hidden;background:#3b2a12}
 .ttt .sq{background:#fffaf0;margin:2px;min-height:92px;padding:6px;display:grid;align-content:center;justify-items:center;text-align:center;gap:2px;position:relative}
@@ -386,6 +390,7 @@ body.nobar .wrap{padding-bottom:40px}
       <button class="tab" id="tab-check" aria-pressed="true" data-tab="check">To check <span class="n" id="n-check">0</span></button>
       <button class="tab" id="tab-station" aria-pressed="false" data-tab="station">Book Station <span class="n" id="n-station">0</span></button>
       <button class="tab" id="tab-sent" aria-pressed="false" data-tab="sent">Sent <span class="n" id="n-sent">0</span></button>
+      <button class="tab" id="tab-hold" aria-pressed="false" data-tab="hold">🦆 Holding <span class="n" id="n-hold">0</span></button>
       <button class="tab" id="tab-fba" aria-pressed="false" data-tab="fba">📦 FBA <span class="n" id="n-fba">0</span></button>
       <button class="tab" id="tab-dont" aria-pressed="false" data-tab="dont">Not listing <span class="n" id="n-dont">0</span></button>
       <button class="tab" id="tab-problem" aria-pressed="false" data-tab="problem">Problems <span class="n" id="n-problem">0</span></button>
@@ -710,6 +715,8 @@ async function save(id, patch){
 function bucket(d){
   if (d.status === "fba") return "fba";            // Amazon FBA only - its own tab, never in blast off
   if (d.archived_at || (d.status === "sent" && d.built_at)) return "archive";   // cleared at blast off - fresh start each day
+  // 2026-12-09 Papa Duck: "needs to be put in another area" / "like Jan folder, all books for Jan in there" - Hold Shelf books get their own tab
+  if (!d.built_at && d.location === "Hold Shelf" && !["dont_list", "failed", "processing"].includes(d.status)) return "hold";
   if (d.status === "sent") return "sent";
   if (d.status === "dont_list") return "dont";
   if (d.status === "failed" || d.status === "processing") return "problem";
@@ -799,6 +806,7 @@ function toast(t){
   clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 3200);
 }
 function list(){ return example ? SAMPLE : drafts; }
+let holdSel = null;   // the 🦆 Holding month folder that is open
 function current(){ return list().find((d) => d.id === view.id); }
 
 // v62: quick answers for CDs / tapes / records / VHS / DVDs, and a Skip on every question
@@ -810,7 +818,7 @@ function isMedia(d){
 // ---------- render ----------
 function render(){
   const all = list();
-  const counts = { check: 0, station: 0, sent: 0, fba: 0, dont: 0, problem: 0, archive: 0 };
+  const counts = { check: 0, station: 0, sent: 0, hold: 0, fba: 0, dont: 0, problem: 0, archive: 0 };
   all.forEach((d) => counts[bucket(d)]++);
   Object.keys(counts).forEach((k) => { $("n-" + k).textContent = counts[k]; });
   document.querySelectorAll(".tab").forEach((b) => b.setAttribute("aria-pressed", b.dataset.tab === tab ? "true" : "false"));
@@ -854,22 +862,36 @@ function renderList(){
   buyerShow(null);
   if (tab === "fba") { renderFbaTab(); return; }
   const q = $("search").value.trim();
-  const items = list().filter((d) => bucket(d) === tab && matches(d, q));
+  let items = list().filter((d) => bucket(d) === tab && matches(d, q));
+  // 🦆 Holding: one folder per selling month (the month Duck Hunter expects the season top), with how many books are in each
+  let holdHead = "";
+  if (tab === "hold" && items.length) {
+    const MO = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"], now = new Date().getMonth();
+    const order = MO.slice(now).concat(MO.slice(0, now));
+    const by = {}; items.forEach((d) => { const m = (d.hold && MO.includes(d.hold.month)) ? d.hold.month : "No season yet"; (by[m] = by[m] || []).push(d); });
+    const ms = order.filter((m) => by[m]).concat(by["No season yet"] ? ["No season yet"] : []);
+    if (!holdSel || !by[holdSel]) holdSel = ms[0];
+    holdHead = '<p class="muted" style="margin:4px 0 8px">These stay out of blast off. Each one lists itself when Amazon gets near its season top. Tap a month:</p>' +
+      '<div class="binchips" style="margin:0 0 12px">' + ms.map((m) => '<button type="button" class="binchip' + (m === holdSel ? " on" : "") + '" data-hm="' + esc(m) + '">📁 ' + esc(m) + " · " + by[m].length + "</button>").join("") + "</div>";
+    items = by[holdSel];
+  }
   if (example) setNotice("info", "<b>This is an example card.</b> Your real drafts appear here as soon as the page connects to Supabase.");
   if (!items.length) {
     const msg = { check: "Nothing to check right now. Fill a P folder in PapaDuck Inbox and its draft shows up here a few minutes later.",
                   station: "Nothing from the Book Station yet. Upload a book there and press 📤 Send to Drafts — it shows up here.",
-                  sent: "No books sent yet.", dont: "Nothing set aside for Goodwill, trash or Don't list.", problem: "No problems.", archive: "Nothing archived yet. Blast off moves listed, Not listing and Problem books here." }[tab];
+                  sent: "No books sent yet.", hold: "Nothing on the Hold Shelf.", dont: "Nothing set aside for Goodwill, trash or Don't list.", problem: "No problems.", archive: "Nothing archived yet. Blast off moves listed, Not listing and Problem books here." }[tab];
     $("main").innerHTML = justHtml() + '<p class="empty">' + (q ? "No draft matches “" + esc(q) + "”." : msg) + "</p>";
     wireFbaCards();
     return;
   }
   const groups = [];
-  items.forEach((d) => { let g = groups.find((x) => x.scan === d.scan); if (!g) groups.push(g = { scan: d.scan, rows: [] }); g.rows.push(d); });
+  if (tab === "hold") groups.push({ scan: "📁 " + holdSel + " - " + items.length + " book" + (items.length === 1 ? "" : "s"), rows: items });
+  else items.forEach((d) => { let g = groups.find((x) => x.scan === d.scan); if (!g) groups.push(g = { scan: d.scan, rows: [] }); g.rows.push(d); });
   $("main").innerHTML = groups.map((g) =>
     '<div class="scanhead"><span>' + esc(g.scan) + "</span>" + runSummary(g.rows) + "</div>" +
     '<div class="rows">' + g.rows.map(rowHtml).join("") + "</div>").join("");
   if (tab === "check" || tab === "station") { $("main").insertAdjacentHTML("afterbegin", justHtml()); wireFbaCards(); }
+  if (holdHead) { $("main").innerHTML = '<div class="holdwrap"><aside class="holdside">' + holdHead + '</aside><div class="holdmain">' + $("main").innerHTML + "</div></div>"; document.querySelectorAll("[data-hm]").forEach((b) => b.onclick = () => { holdSel = b.dataset.hm; render(); }); }
   const nr = items.filter((d) => d.amazon && d.amazon.status === "restricted" && !d.built_at).length;
   if (nr) {
     $("main").insertAdjacentHTML("afterbegin", '<div class="amzall"><button type="button" id="amzall">🔄 Got Amazon approvals? Recheck all ' + nr + ' restricted books</button></div>');
@@ -1122,7 +1144,8 @@ function rowHtml(d){
     if (merged(d).channel !== "both") chips += '<span class="chip">' + esc(chanName(merged(d).channel)) + "</span>";
     chips += nq ? '<span class="chip q">' + nq + " question" + (nq === 1 ? "" : "s") + "</span>" : (miss.length || d.price_stale ? "" : '<span class="chip ok">✅ Ready — tap Send</span>');
   }
-  if (d.location && d.location !== "Garage") chips += '<span class="chip">📍 ' + esc(d.location) + "</span>";
+  if (d.location === "Hold Shelf" && d.hold && d.hold.now && d.hold.target) chips += '<span class="chip q">🦆 Holding · Amazon $' + Number(d.hold.now).toFixed(2) + " → $" + Number(d.hold.target).toFixed(2) + (d.hold.month ? " in " + esc(d.hold.month) : "") + "</span>";
+  else if (d.location && d.location !== "Garage") chips += '<span class="chip">📍 ' + esc(d.location) + "</span>";
   if (d.bin) chips += '<span class="chip">📦 Bin ' + esc(d.bin) + "</span>";   // 2026-11-12 "add Bin#"
   // 2026-11-14 Papa Duck: "if it cant decide on price it should be listed, flag it, and have it show flagged on drafts"
   if ((d.answers || {}).price_flag && d.status !== "sent" && d.price_override == null) chips += '<span class="chip q" title="' + esc(d.answers.price_flag) + '">🚩 Price check: ' + esc(d.answers.price_flag) + "</span>";

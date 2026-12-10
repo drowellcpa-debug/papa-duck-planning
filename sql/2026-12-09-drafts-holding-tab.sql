@@ -1,0 +1,6 @@
+-- 2026-12-09 Papa Duck: "needs to be put in another area" / "like Jan folder, all books for Jan in there and then show me the number of
+-- books in each folder" / "on the left side of the drafts app".
+-- pipeline.ui_list() now returns 'hold' {status, now, target, month} for each draft that has a Duck Hunter hold (hunter.holds via answers.hunter_hold).
+-- Drafts (drafts-v62.html -> drafts.html): new 🦆 Holding tab = every unbuilt Hold Shelf book. Month folders run down the left side
+-- (stacked on top on a phone), starting with this month, each showing how many books it holds. Cards show
+-- "🦆 Holding · Amazon $now → $target in <month>".
