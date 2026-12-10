@@ -5,3 +5,8 @@
 -- * Drafts reset: built_at/archived_at null, status sent, location Hold Shelf, price_override null, bd.release removed. Holds 49/72 back to holding,
 --   list_price restored (26.87 / 36.99 - drafts_hold_listed had overwritten it). launch_live_check rows for night 81 set 'pulled'.
 -- * hold_auto_list's hold-back now also removes bd.release.
+
+-- Safety net ("so this will not happen again"): pipeline.hunter_holding(answers) = the draft's Duck Hunter hold is still 'holding'.
+-- launch_create, ui_blastoff and fba_from_blastoff now also require "not pipeline.hunter_holding(answers)" - a holding book can never
+-- enter a blast off, whatever its location or release flag. hold_list_now sets pd.list_now so his "List it now" tap skips the
+-- price-fell hold-back in hold_auto_list.
