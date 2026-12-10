@@ -1,0 +1,7 @@
+-- 2026-12-09 L80: PD-0454 (Phlebotomy Essentials, $10.99) and PD-0456 (Microeconomics 3e, $19.99) went out from the Hold Shelf because the
+-- earlier auto-list had set answers.bd.release = yes (pipeline.on_hold ignores the Hold Shelf when released). Papa Duck: "yes plesae do this now".
+-- * New edge function hold-takedown (cloud/hold-takedown/index.ts): eBay EndItem + read back, AbeBooks DELETE, Amazon offer DELETE; does not touch Airtable.
+--   Result: both ended on eBay (407423564090, 407423564230), deleted on AbeBooks, removed on Amazon.
+-- * Drafts reset: built_at/archived_at null, status sent, location Hold Shelf, price_override null, bd.release removed. Holds 49/72 back to holding,
+--   list_price restored (26.87 / 36.99 - drafts_hold_listed had overwritten it). launch_live_check rows for night 81 set 'pulled'.
+-- * hold_auto_list's hold-back now also removes bd.release.
