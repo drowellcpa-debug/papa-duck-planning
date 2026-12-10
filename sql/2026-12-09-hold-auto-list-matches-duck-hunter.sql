@@ -1,0 +1,10 @@
+-- 2026-12-09 Papa Duck: "remember we are holding them until prime time, this is not matching what duck hunter is saying".
+-- PD-0454/0455/0456 (Vinted textbooks) turned ready in Duck Hunter on 12/03-12/05 but were only photographed 12/09; hold_auto_list
+-- priced them at Amazon Keepa TODAY minus Media Mail ($10.99 / $9.95 / $19.99) while Duck Hunter showed $26.87 / $24.99 / $36.99.
+-- pipeline.hold_auto_list (patched live via pg_get_functiondef + replace):
+--   1) A hold that is ready because eBay already pays more than Amazon's season price (list_price >= 95% of target) now lists at
+--      Duck Hunter's own eBay price (hunter.holds.list_price, to .99).
+--   2) An Amazon-season ready signal is re-checked with today's Keepa: more than 15% under the season top with the season still ahead
+--      -> hold goes back to 'holding', draft back on the Hold Shelf (price_override cleared), FYI alert 'holdback:<id>'.
+-- Result: PD-0454 back on hold (Amazon $15.66 vs season top $26.87, March); PD-0455 $24.99; PD-0456 $36.99.
+-- (A same-night attempt to make vinted_tb_keepa use list_price for every hold was reverted - holding books keep target - Media Mail.)
