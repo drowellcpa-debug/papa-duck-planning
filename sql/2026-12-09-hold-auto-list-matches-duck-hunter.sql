@@ -8,3 +8,9 @@
 --      -> hold goes back to 'holding', draft back on the Hold Shelf (price_override cleared), FYI alert 'holdback:<id>'.
 -- Result: PD-0454 back on hold (Amazon $15.66 vs season top $26.87, March); PD-0455 $24.99; PD-0456 $36.99.
 -- (A same-night attempt to make vinted_tb_keepa use list_price for every hold was reverted - holding books keep target - Media Mail.)
+
+-- Later 2026-12-09 ("we will list them and price them when the curve is almost to the top in the season ... I have had to remind you
+-- not to list every day"): hunter.holds_ebay_check no longer turns a hold READY because eBay copies ask more - it only writes a note.
+-- A Vinted hold now lists ONLY when Amazon (Keepa, checked daily) reaches 85% of its season top (plus the existing season-month /
+-- low-stock / no-season-pattern signals). PD-0456 put back on the Hold Shelf (season Sep). Holds 21, 48, 51, 61, 65, 66 (ready only
+-- from the eBay rule, Amazon < 85% of the top) set back to holding.
