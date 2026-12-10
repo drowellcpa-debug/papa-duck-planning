@@ -1,0 +1,8 @@
+-- 2026-12-10 PD-6606 (The Americana 2012 Science Annual): the Launch Pad showed AbeBooks "not_found" all day.
+-- Papa Duck: "Dig deeper you have api". New edge function abe-api-add (cloud/abe-api-add/index.ts) sends ONE book through the AbeBooks
+-- Inventory Update API ("add") and returns AbeBooks' own code - answer: 600 "Book added or updated".
+-- Real cause of the false alarm: the live check searches the store by kn=PD-xxxx (stopped working 11-28) and then by the TITLE in the
+-- upload file. The title was "The American" (spine read cut off); the listing (32575468214, same id range as its batch - it was there
+-- all along) didn't come up for that search. Title fixed everywhere (eBay via listing-text-push, AbeBooks, Drafts, job 237 file line),
+-- and the check found it at once.
+-- Also: live_check_amz_off keeps a 'pulled' row whose detail starts 'Taken back down' (PD-0454 / PD-0456) - the recheck no longer flips it.
