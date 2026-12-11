@@ -585,7 +585,8 @@ html.pdc .poolbox, html.pdc .pdconfirmbox { min-width:0 !important; }
 </head>
 <body>
 <div id="gwbar" style="display:none;position:sticky;top:0;z-index:999;background:#c0392b;color:#fff;padding:10px 14px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.3)"></div>
-<h1>🦆 Papa Duck Book Station v77 ⚡ Direct</h1>
+<h1>🦆 Papa Duck Book Station v78 ⚡ Direct</h1>
+<!-- v78 (2026-12-10): 📥 Unit Sort (bin 901) in the bin list - label now, final bin later. -->
 <!-- v77 (2026-12-07): PD label - barcode narrower (63->57vw) so "Bin NN" sits a little more to the left. -->
 <!-- v76b (2026-12-03): after Yes, "📷 Pictured / 🙈 Covered up" (must pick one). Covered = disclose in text only, never the name. -->
 <!-- v76 (2026-12-03): ✍️ "Any writing inside?" Yes / No must be answered before Upload + Send (Yes ticks 🖋️ Inscription). -->
@@ -2766,7 +2767,7 @@ function printPdLabel(pd, title, bin, test){
     '.b{font:900 min(13vh,6.5vw)/1 "Arial Black","Arial",sans-serif;white-space:nowrap}' +
     '.t{font:700 min(8.5vh,4.2vw)/1.1 Arial,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
     '</style></head><body><div class="l"><div class="n">' + lblEsc(digits) + '</div>' +
-    '<div class="m">' + bar + '<div class="b">' + (test ? 'Bin 00' : (bin ? 'Bin ' + lblEsc(bin) : '')) + '</div></div>' +
+    '<div class="m">' + bar + '<div class="b">' + (test ? 'Bin 00' : (bin && Number(bin) !== QC_SORT ? 'Bin ' + lblEsc(bin) : '')) + '</div></div>' +
     '<div class="t">' + lblEsc(test ? 'TEST LABEL - not a real number' : title) + '</div></div></body></html>';
   const f = document.createElement('iframe');
   f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
@@ -4462,7 +4463,11 @@ let qcBin = null, qcBinNote = '', qcBookBin = null;
 // 2026-11-21 Papa Duck: "How do I select the in office bin we setup yesterday for the scan app" - bin 900 = 🏢 Office Hold
 // (sets scanned outside that wait for the office). Pick it from the bin list; it never fills up and never takes a bin number.
 const QC_OFFICE = 900;
-const qcBinName = (b) => Number(b) === QC_OFFICE ? '🏢 Office Hold' : 'Bin ' + b;
+// v78 2026-12-10 Papa Duck: "I want it also in scan app so I can add ticket to books" - bin 901 = 📥 Unit Sort, one holding tote like Office Hold;
+//   books get their PD label now and go to their final bin later (Sorting Helper > 📦 Move books to their final bin).
+const QC_SORT = 901;
+const qcHold = (b) => Number(b) >= 900;
+const qcBinName = (b) => Number(b) === QC_OFFICE ? '🏢 Office Hold' : Number(b) === QC_SORT ? '📥 Unit Sort' : 'Bin ' + b;
 // 2026-11-12 "can you have the bin in the confirm number on book area": the bin shows under the sticker number, and goes to Drafts with the book
 function pdBinShow(){ const el = $('pdbinline'); if (!el) return; const b = qcBookBin || (qcBin && qcBin.bin);
   el.innerHTML = b ? '📦 Goes in <span style="background:#fff8e1;border:2px dashed #e0b84a;border-radius:6px;padding:0 8px">' + qcBinName(b) + '</span>' : '📦 Bin: getting your bin number…'; }
@@ -4481,13 +4486,14 @@ function qcBinRender(){
     '<span style="flex:1;font-weight:800">📦 Your bin: ' + qcBinName(qcBin.bin) + ' <span style="font-weight:600;color:var(--dim)">· ' + (function(){
         const o = (qcBin.all || []).find((x) => Number(x.bin) === Number(qcBin.bin));
         if (o && o.left != null) return o.left + ' to photograph';      // a sorted bin: show what is left, not "28 of 18"
-        return Number(qcBin.n || 0) + (Number(qcBin.bin) === QC_OFFICE ? '' : ' of ' + Number(qcBin.cap || 18)) + ' books'; })() + '</span>' +
+        return Number(qcBin.n || 0) + (qcHold(qcBin.bin) ? '' : ' of ' + Number(qcBin.cap || 18)) + ' books'; })() + '</span>' +
     (qcBinNote ? '<div style="color:#8a5a00;font-weight:800;margin-top:2px">' + qcEsc(qcBinNote) + '</div>' : '') + '</span>' +
     '<select id="qcbinpick" style="min-height:44px;font-weight:700;max-width:46%">' +
       // 2026-11-26 Papa Duck: "it should match the outstanding bins in the draft other than office hold and new" - the list is the
       //   Drafts board's outstanding bins (+ your current bin), each with how many books are still to photograph
-      (qcBin.all || qcBin.mine || [{ bin: qcBin.bin, n: qcBin.n }]).filter((x) => Number(x.bin) !== QC_OFFICE).map((x) => '<option value="' + x.bin + '"' + (Number(x.bin) === Number(qcBin.bin) ? ' selected' : '') + '>Bin ' + x.bin + (x.who ? ' · ' + String(x.who).replace(/^\w/, (c) => c.toUpperCase()) : '') + ' · ' + (x.left != null ? x.left + ' to photograph' : (Number(x.bin) === Number(qcBin.bin) ? Number(qcBin.n || 0) : x.n) + ' books') + '</option>').join('') +
+      (qcBin.all || qcBin.mine || [{ bin: qcBin.bin, n: qcBin.n }]).filter((x) => !qcHold(x.bin)).map((x) => '<option value="' + x.bin + '"' + (Number(x.bin) === Number(qcBin.bin) ? ' selected' : '') + '>Bin ' + x.bin + (x.who ? ' · ' + String(x.who).replace(/^\w/, (c) => c.toUpperCase()) : '') + ' · ' + (x.left != null ? x.left + ' to photograph' : (Number(x.bin) === Number(qcBin.bin) ? Number(qcBin.n || 0) : x.n) + ' books') + '</option>').join('') +
       '<option value="' + QC_OFFICE + '"' + (Number(qcBin.bin) === QC_OFFICE ? ' selected' : '') + '>🏢 Office Hold</option>' +
+      '<option value="' + QC_SORT + '"' + (Number(qcBin.bin) === QC_SORT ? ' selected' : '') + '>📥 Unit Sort (bin later)</option>' +
       '<option value="new">🆕 New bin</option></select></div>';
   // 2026-11-14 Papa Duck: "I will have multiple bins open, I need the ability to pick from open or create a new" (garage + office)
   const sel = $('qcbinpick'); if (sel) sel.onchange = async () => {
@@ -4496,6 +4502,7 @@ function qcBinRender(){
     try {
       if (v === 'new') { const r = await api('bin_new', { who: QC_WHO }); qcBin = r; qcBinNote = 'Start Bin ' + r.bin + ' - write ' + r.bin + ' on an empty bin.'; }
       else if (Number(v) === QC_OFFICE) { const r = await api('bin', { bin: QC_OFFICE }); qcBin = Object.assign({}, r, { bin: QC_OFFICE }); qcBinNote = 'Sets for the office collect here until you scan them in the office.'; }
+      else if (Number(v) === QC_SORT) { const r = await api('bin', { bin: QC_SORT }); qcBin = Object.assign({}, r, { bin: QC_SORT }); qcBinNote = 'Label each book and put it in the Unit Sort tote. Later: Sorting Helper > Move books to their final bin.'; }
       else if (pick && pick.who && pick.who !== QC_WHO) { const r = await api('bin', { bin: Number(v) }); qcBin = Object.assign({}, r, { bin: Number(v) }); qcBinNote = '📸 Photographing ' + String(pick.who).replace(/^\w/, (c) => c.toUpperCase()) + "'s Bin " + v; }
       else { const r = await api('bin_take', { bin: Number(v), who: QC_WHO }); qcBin = r; qcBinNote = ''; }
       try { localStorage.setItem('pd_qc_bin', String(qcBin.bin)); } catch(e){}
@@ -4509,7 +4516,7 @@ async function qcBinLoad(){
     const m = await api('bin_mine', { who: QC_WHO });
     let keep = null; try { keep = Number(localStorage.getItem('pd_qc_bin')) || null; } catch(e){}
     const kp = keep && (m.all || m.mine || []).find((x) => Number(x.bin) === keep);
-    if (keep === QC_OFFICE) { try { const r = await api('bin', { bin: QC_OFFICE }); qcBin = Object.assign({}, r, { bin: QC_OFFICE }); qcBin.mine = m.mine; qcBin.all = m.all; } catch(e){ qcBin = m; } }
+    if (qcHold(keep)) { try { const r = await api('bin', { bin: keep }); qcBin = Object.assign({}, r, { bin: keep }); qcBin.mine = m.mine; qcBin.all = m.all; } catch(e){ qcBin = m; } }
     else if (keep && keep !== Number(m.bin) && kp) {
       try { const r = kp.who && kp.who !== QC_WHO ? await api('bin', { bin: keep }) : await api('bin_take', { bin: keep, who: QC_WHO }); qcBin = Object.assign({}, r, { bin: keep }); qcBin.mine = m.mine; qcBin.all = m.all; } catch(e){ qcBin = m; }
     } else qcBin = m;
@@ -4560,7 +4567,7 @@ function qcCarryOn(){
   // LIST IT: the quick-check cover becomes the book's cover photo below, and the page scrolls to the photos.
   if (qcFile) { try { coverFile = qcFile; renderThumbs(); } catch(e){} }
   const z = $('coverzone'); if (z) z.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  $('qcout').innerHTML = '<div style="padding:10px;border-radius:10px;background:#e8f5e9;font-weight:700;color:var(--ok)">✓ Cover is in. Put the PD sticker on, then add photos 2, 3, 4… below.' + (qcLast && qcLast._bin ? ' It goes in <b>Bin ' + qcLast._bin + '</b>.' : '') + '</div>';
+  $('qcout').innerHTML = '<div style="padding:10px;border-radius:10px;background:#e8f5e9;font-weight:700;color:var(--ok)">✓ Cover is in. Put the PD sticker on, then add photos 2, 3, 4… below.' + (qcLast && qcLast._bin ? ' It goes in <b>' + qcEsc(qcBinName(qcLast._bin)) + '</b>.' : '') + '</div>';
   qcFile = null;
 }
 function qcShow(r){
@@ -4595,7 +4602,7 @@ function qcShow(r){
   $('qcout').innerHTML = '<div style="border:4px solid ' + look[1] + ';border-radius:12px;padding:12px">' +
     (title ? '<div style="font-weight:700;margin-bottom:4px">' + qcEsc(title) + '</div>' : '') +
     '<div style="font-size:1.7em;font-weight:900;color:' + look[1] + '">' + look[0] + '</div>' +
-    '<div>' + qcEsc(r.reason || '') + '</div>' + (v === 'LIST' && r._bin ? '<div style="margin-top:8px;text-align:center"><span style="font-weight:700">Goes in</span> <span style="font-size:2rem;font-weight:900;color:var(--ok);background:#fff8e1;border:2px dashed var(--ok);border-radius:8px;padding:0 14px">BIN ' + r._bin + '</span></div>' : '') + (v !== 'RETAKE' ? prices : '') + tapeBox + famBox + btns + '</div>';
+    '<div>' + qcEsc(r.reason || '') + '</div>' + (v === 'LIST' && r._bin ? '<div style="margin-top:8px;text-align:center"><span style="font-weight:700">Goes in</span> <span style="font-size:2rem;font-weight:900;color:var(--ok);background:#fff8e1;border:2px dashed var(--ok);border-radius:8px;padding:0 14px">' + qcEsc(qcBinName(r._bin)).toUpperCase() + '</span></div>' : '') + (v !== 'RETAKE' ? prices : '') + tapeBox + famBox + btns + '</div>';
   const L = $('qclist'); if (L) L.onclick = qcCarryOn;
   document.querySelectorAll('#qcout [data-qcp]').forEach(b => b.onclick = () => qcPile(b.dataset.qcp));
   const ok = $('qcfamok'); if (ok) ok.onclick = () => { r.family = ''; /* 2026-11-13 ("night was 5.99 and it said to list it"): OK on the family check no longer skips the $7.99 minimum */ r.verdict = r.list != null && (r.soldN > 0) && Number(r.list) >= 7.99 ? 'LIST' : (r.list != null && Number(r.list) < 7.99 ? 'GOODWILL' : (r.verdict === 'TOSS' ? 'CHECK' : r.verdict)); r.reason = 'Family check OK by you. ' + (r.verdict === 'LIST' ? 'List at ' + qcMoney(r.list) + '.' : r.verdict === 'GOODWILL' ? 'But only worth about ' + qcMoney(r.list) + ', under your $7.99 minimum - Goodwill.' : ''); r.family_checked = true; if (r.verdict === 'LIST') { qcBinPut(r, true).then(() => qcShow(r)); } qcShow(r); };
@@ -4623,7 +4630,7 @@ function qcRenderQ(){
         const v = fam ? 'CHECK' : String(r.verdict || ''), lk = QC_LOOK[v] || [v, 'var(--txt)'];
         chip = '<span style="display:inline-block;min-width:92px;text-align:center;border-radius:6px;padding:3px 6px;font-weight:900;color:#fff;background:' + lk[1] + '">' + lk[0] + '</span>';
         name = (r.ident && r.ident.title) || q.label;
-        extra = (r.list != null ? ' <b>' + qcMoney(r.list) + '</b>' : '') + (fam ? ' <span style="color:var(--warn);font-weight:700">⚠️ family</span>' : '') + (q.pile ? ' <span style="color:var(--dim)">→ ' + qcEsc(q.pile) + '</span>' : '') + (r._bin && !q.pile ? ' <span style="font-weight:800;color:#8a5a00">📦 Bin ' + r._bin + '</span>' : '');
+        extra = (r.list != null ? ' <b>' + qcMoney(r.list) + '</b>' : '') + (fam ? ' <span style="color:var(--warn);font-weight:700">⚠️ family</span>' : '') + (q.pile ? ' <span style="color:var(--dim)">→ ' + qcEsc(q.pile) + '</span>' : '') + (r._bin && !q.pile ? ' <span style="font-weight:800;color:#8a5a00">📦 ' + qcEsc(qcBinName(r._bin)) + '</span>' : '');
       }
       return '<button type="button" data-qcq="' + q.id + '" style="display:flex;gap:8px;align-items:center;width:100%;text-align:left;background:#fff;color:var(--txt);border:1px solid #ccd6e0;border-radius:8px;padding:6px 8px;margin:3px 0;box-shadow:none;font-weight:600">' +
         chip + '<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + qcEsc(name) + '</span>' + extra + '</button>';
