@@ -1,0 +1,9 @@
+-- 2026-12-11 Papa Duck: "yes, make that a rule, but be able to put them back if it does not go through, make it automtic"
+-- (3 Sobotta atlases PD-6462/6474/6475: Best Offers accepted by an international buyer, unpaid, still for sale on AbeBooks + Etsy).
+-- Table pipeline.unpaid_holds (order_id, pd, item_id, buyer, state held/paid/restored/skipped, log).
+-- Edge function unpaid-guard (cloud/unpaid-guard/index.ts), cron pd-unpaid-guard every 15 min (7-59/15):
+--   unpaid eBay order, one-copy PD -> AbeBooks DELETE, Etsy inactive, Amazon offer DELETE (eBay keeps it) + FYI alert unpaidhold:<order>:<pd>;
+--   paid -> state paid (normal sale flow); cancelled -> Etsy re-activated + pipeline.unpaid_restore_jobs(pd, abe, amazon) re-sends the last
+--   AbeBooks line / Amazon offer via send-worker + FYI alert unpaidback:<order>:<pd>. Books with more than one copy are skipped.
+-- First run: PD-6462 (abe deleted), PD-6474 (abe deleted, Etsy 4633474601 inactive), PD-6475 (abe deleted, Etsy 4633474623 inactive).
+-- Also ebay-orders-check v2: buyer + ship-to city/state/country (eBay hides the address until the order is paid).
