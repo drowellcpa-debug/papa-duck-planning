@@ -585,7 +585,8 @@ html.pdc .poolbox, html.pdc .pdconfirmbox { min-width:0 !important; }
 </head>
 <body>
 <div id="gwbar" style="display:none;position:sticky;top:0;z-index:999;background:#c0392b;color:#fff;padding:10px 14px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.3)"></div>
-<h1>🦆 Papa Duck Book Station v78 ⚡ Direct</h1>
+<h1>🦆 Papa Duck Book Station v79 ⚡ Direct</h1>
+<!-- v79 (2026-12-12): 👃 Musty smell / odour - pick Light, Medium or Strong. -->
 <!-- v78 (2026-12-10): 📥 Unit Sort (bin 901) in the bin list - label now, final bin later. -->
 <!-- v77 (2026-12-07): PD label - barcode narrower (63->57vw) so "Bin NN" sits a little more to the left. -->
 <!-- v76b (2026-12-03): after Yes, "📷 Pictured / 🙈 Covered up" (must pick one). Covered = disclose in text only, never the name. -->
@@ -969,8 +970,16 @@ html.pdc .poolbox, html.pdc .pdconfirmbox { min-width:0 !important; }
         <div class="valextra" id="vwaterx"><input type="text" id="vwaternote" placeholder="rippling, tide line, where?"></div>
       </div>
       <div class="valcell" id="vsmellcell">
-        <label class="toggle"><input type="checkbox" id="vsmell"><span>👃 <b style="color:#b0413f">Odour</b></span></label>
-        <div class="valextra" id="vsmellx"><input type="text" id="vsmellnote" placeholder="musty, smoke, mildew…"></div>
+        <label class="toggle"><input type="checkbox" id="vsmell"><span>👃 <b style="color:#b0413f">Musty smell / odour</b></span></label>
+        <div class="valextra" id="vsmellx">
+          <div class="minihint">How strong is it?</div>
+          <div class="minibtns" id="vsmelllvl">
+            <button type="button" class="minibtn dj3" data-smell="Light">Light</button>
+            <button type="button" class="minibtn dj2" data-smell="Medium">Medium</button>
+            <button type="button" class="minibtn dj1" data-smell="Strong">Strong</button>
+          </div>
+          <input type="text" id="vsmellnote" placeholder="musty is the default - or type smoke, mildew…">
+        </div>
       </div>
       <div class="valcell" id="vloosecell">
         <label class="toggle"><input type="checkbox" id="vloose"><span>📄 <b style="color:#b0413f">Loose / detached pages</b></span></label>
@@ -2381,6 +2390,17 @@ VAL_ROWS.forEach(r => {
    ============================================================ */
 let djCond = '';
 let inscAction = '';
+// v79 2026-12-12 Papa Duck: "On the papa duck book station can you add musty smell -- Light , medium, strong ... so I can pick it"
+let smellLvl = '';
+function setSmellLvl(v){
+  smellLvl = (smellLvl === v) ? '' : v;
+  if (smellLvl && !$('vsmell').checked){ $('vsmell').checked = true; $('vsmellx').classList.add('show'); $('vsmellcell').classList.add('on'); }
+  Array.prototype.forEach.call($('vsmelllvl').children, b => b.classList.toggle('on', b.dataset.smell === smellLvl));
+  updateValSummary();
+}
+Array.prototype.forEach.call($('vsmelllvl').children, b => {
+  b.addEventListener('click', e => { e.preventDefault(); setSmellLvl(b.dataset.smell); });
+});
 
 function setDjCond(v){
   djCond = (djCond === v) ? '' : v;
@@ -2449,6 +2469,18 @@ function valFlags(){
       }
     }
 
+    if (r.box === 'vsmell'){
+      const kind = n || 'musty';
+      label = 'ODOUR: ' + (smellLvl ? smellLvl.toUpperCase() + ' ' : '') + kind.toUpperCase() + ' smell';
+      n = 'Papa Duck smelled the book in hand: ' + (smellLvl ? smellLvl.toLowerCase() : 'unrated') + ' ' + kind + ' odour. '
+        + 'DISCLOSE it plainly in Block 1 AND as a ⚠️ line in Block 2 (e.g. "⚠️ ' + (smellLvl ? smellLvl : 'Light') + ' ' + kind + ' odour, typical of storage"). '
+        + (smellLvl === 'Strong'
+            ? 'STRONG: drop the grade one step and price toward the low end of the comps; say it may need airing out.'
+            : smellLvl === 'Medium'
+              ? 'MEDIUM: keep the grade but do not call it clean or fresh; price a little under the matching comps.'
+              : 'LIGHT: grade is unchanged; just disclose it.');
+    }
+
     if (r.box === 'vtname'){
       label = "OWNER'S NAME UNDER THE FLAP (a teacher or other adult) - DO NOT BLUR";
       n = (n ? n + ' - ' : '')
@@ -2474,6 +2506,8 @@ function resetValFlags(){
   });
   djCond = '';
   inscAction = '';
+  smellLvl = '';
+  Array.prototype.forEach.call($('vsmelllvl').children, b => b.classList.remove('on'));
   inscAns = '';            // v76: the "Any writing inside?" answer starts empty for every book
   try { inscPaint(); } catch(e){}
   Array.prototype.forEach.call($('vdjcond').children, b => b.classList.remove('on'));
