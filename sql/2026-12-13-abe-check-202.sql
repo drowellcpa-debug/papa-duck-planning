@@ -1,0 +1,4 @@
+-- 2026-12-13 Papa Duck: "The blast now showing abe books pictures not there". AbeBooks answered the live check with 202 ("did not answer")
+-- for every book after about a dozen, and the recheck downgraded books that had already been confirmed (L80 PD-6603..6612, L84 PD-6691..6694).
+-- live_check_amz_off now keeps an OK row OK when the new answer is "did not answer". L80's ten rows restored to ok (they were confirmed 12/10).
+-- L84 PD-6691..6694 photos uploaded fine (send_items job 246 all green) - left waiting until AbeBooks answers the check again.
