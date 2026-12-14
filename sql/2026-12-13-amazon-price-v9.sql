@@ -12,3 +12,8 @@ insert into pipeline.config(key,value) values ('amazon_v9','on') on conflict (ke
 --    91+ match cheapest. Never under cheapest other copy, never under amazon_min ($7.99). All v3-v8 guards kept.
 -- One-off sweep cron 'pd-amazon-v9-sweep' (every 3 min, {"hours":1}) unschedules itself at 2026-12-14 01:00 UTC.
 -- First live batch (40): 18 changed, 10 same, 7 skip (FBA / not buyable), 5 gone, 0 errors.
+
+-- v10 (same day) - Papa Duck "Yes make that our new policy" (Rule DB): FBA books repriced with the same rules.
+insert into pipeline.config(key,value) values ('amazon_fba_reprice','on'),('amazon_fba_min','8.99') on conflict (key) do update set value=excluded.value;
+select cron.alter_job((select jobid from cron.job where jobname='pd-amazon-price'), schedule := '17 * * * *');   -- hourly (was every 2 h)
+-- FBA first run: 46 checked, 30 changed (6 -> $9.99 fee gap), 13 same, 3 out of stock. Box 3 held ~2 weeks.
