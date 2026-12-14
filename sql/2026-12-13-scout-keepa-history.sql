@@ -1,0 +1,11 @@
+-- 2026-12-13 Papa Duck "Yes please" - Romer the Roamer's Keepa lesson added to Scout.
+-- New edge function keepa-history (cloud/scout/keepa-history-index.ts): whole Amazon history from Keepa (1 token):
+--   sales = sales-rank drops of 20%+ (12 h apart), price at each = used price then; last year + all time; out-of-stock count;
+--   used-seller count now vs 180 days ago (for books whose rank disappeared in June 2026).
+--   flag when: 2+ sales in the last year with median >= his minimum; OR 3+ sales across 2+ years with median >= max($20, 1.5x min);
+--   OR no rank now but used sellers falling and cheapest used >= min.
+-- pipeline.scout_call (replaced in full): after Scout's evaluate says PASS -> CHECK with the Keepa line; GOODWILL -> "Don't Goodwill yet - ..."
+--   (verdict kept, pile untouched). Never on hard stops (hard[], family, self-printed, occult) or when Keepa has < 10 tokens.
+--   Result carries keepa_history. Covers the Scout page (Scout / Shelf / Clean-up tabs). NOT Station's Quick check (station-api calls scout directly).
+-- Tested: Zookeeper's Wife (49 sales, $2.50 median) -> stays PASS; Kingdom ... 9780836111941 -> "sold 7 times last year, usually $13.98-$15.50";
+--   9781601785183 (529 sales, $6.50 median, one $39.98) -> no flag after the median fix.
