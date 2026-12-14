@@ -2,6 +2,8 @@
 // shelf to go to. also he shows listing price on the book to pull". Scout's shelf reader, moved out on its own so it can also say WHERE
 // each spine sits on the photo (book x %, shelf y %) - Scout v21 draws a price tag on every book to pull. pipeline.scout_call sends
 // action 'shelf' here; every other Scout action still goes to the "scout" function (v36). Same answer shape as scout's shelf action + x / y.
+// v2 (2026-12-13, Papa Duck "Yes add dvd and cd please"): body.media = "books" (default) | "dvd" | "cd" | "games" - the same reader for
+//   DVD / Blu-ray, music CD and video-game cases. Each item comes back with title (+ "author" = artist / studio / platform) and format.
 // Auth: body.pin = backup.config.scout_pin. Secret: ANTHROPIC_API_KEY. Model: pipeline.config shelf_model, else claude_model.
 import postgres from "npm:postgres@3.4.4";
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type, authorization, apikey, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
@@ -25,6 +27,20 @@ async function claude(model: string, content: any, maxTokens = 1500): Promise<an
   }
   throw new Error("Claude call failed: " + last);
 }
+const MEDIA: Record<string, { what: string; who: string; fmt: string; extra: string }> = {
+  dvd: { what: "DVD and Blu-ray movie or TV cases", who: "studio or main actor if printed, else empty", fmt: "DVD | Blu-ray | 4K | Box set | VHS | Other",
+         extra: "Use the movie or show title exactly as printed (with season number for TV). A Blu-ray case is usually blue-topped; say Blu-ray only when you can see it." },
+  cd: { what: "music CD cases", who: "the artist or band", fmt: "CD | Box set | Cassette | Other", extra: "Title = the album name. Put the artist in author." },
+  games: { what: "video game cases", who: "the console or platform (e.g. PS2, Xbox 360, Nintendo DS)", fmt: "Game | Other", extra: "Title = the game name. Put the platform in author." },
+};
+const shelfPrompt = (media: string) => {
+  const m = MEDIA[media];
+  if (!m) return SHELF_PROMPT;
+  return SHELF_PROMPT.replace("This photo shows one or two shelves of books, spines out.", `This photo shows one or two shelves of ${m.what}, spines out.`)
+    .replace("Read EVERY spine", `Read EVERY case spine (${m.extra})`).replace('"author":""', '"author":"' + m.who + '"')
+    .replace('"format":"Hardcover | Paperback | Other"', '"format":"' + m.fmt + '"')
+    .replace("Include every book you can see", "Include every case you can see").replace("Books lying flat", "Cases lying flat");
+};
 const SHELF_PROMPT = `Papa Duck is in a thrift store looking at a bookshelf. This photo shows one or two shelves of books, spines out.
 Read EVERY spine on each shelf, in order from LEFT to RIGHT. Shelves go from top to bottom (shelf 1 is the top shelf in the photo).
 Include every book you can see, even ones you cannot read, so the positions stay correct for counting. For an unreadable spine give title "" and readable false, with a short look note (color, thickness).
@@ -54,7 +70,7 @@ Deno.serve(async (req) => {
     if (!shots.length) return json({ error: "No photo" }, 400);
     const out: any = await claude(cm.shelf_model || cm.claude_model || "claude-sonnet-4-6", [
       ...shots.map((x) => ({ type: "image", source: { type: "base64", media_type: x.mt || "image/jpeg", data: x.data } })),
-      { type: "text", text: (shots.length > 1 ? `These ${shots.length} photos are different shelves. Number the shelves across all photos in order: photo 1 first (top to bottom), then photo 2.\n\n` : "") + SHELF_PROMPT },
+      { type: "text", text: (shots.length > 1 ? `These ${shots.length} photos are different shelves. Number the shelves across all photos in order: photo 1 first (top to bottom), then photo 2.\n\n` : "") + shelfPrompt(String(body.media || "books")) },
     ], 8000);
     const pct = (v: any) => { const n = Number(v); return isFinite(n) && n >= 0 && n <= 100 ? Math.round(n * 10) / 10 : null; };
     const shelves = (out.shelves || []).map((sh: any, i: number) => ({
@@ -65,7 +81,7 @@ Deno.serve(async (req) => {
         look: String(b.look || ""), format: String(b.format || ""),
       })),
     }));
-    return json({ ok: true, shelves, notes: String(out.notes || ""), secs: Math.round((Date.now() - t0) / 1000) });
+    return json({ ok: true, media: String(body.media || "books"), shelves, notes: String(out.notes || ""), secs: Math.round((Date.now() - t0) / 1000) });
   } catch (e) {
     return json({ ok: false, error: String((e as Error)?.message || e).slice(0, 300) }, 500);
   } finally { await sql.end({ timeout: 3 }); }

@@ -7,3 +7,8 @@
 -- Scout page v21 (claude.ai artifact 5a8147ba / CBCsf5RZbfzAScuuikBvoF, version 1797208118-4816; repo scout-v21.html):
 --   snap photo after photo (queue), each photo = numbered Spot you can name, photo kept with price tags on pull books, tap to enlarge.
 -- Tested: synthetic 19-spine shelf read 100% right in 15 s; page tested in Playwright with a mocked connector (no errors).
+
+-- v2 same night - Papa Duck "Yes add dvd and cd please": scout-shelf v2 takes body.media = books | dvd | cd | games (case-reading prompt;
+-- author = studio / artist / platform). Scout v22 (artifact version 1797209484-4187; repo scout-v22.html): 📚/📀/💿/🎮 picker on the Shelf
+-- tab; DVDs/CDs/games are checked as items (Scout's v25 non-book path: eBay all categories, sold counts). Tested: "Band of Brothers DVD box set"
+-- -> BUY, 619 sold, list $14.99. Keepa history is not used for these (no ISBN).
