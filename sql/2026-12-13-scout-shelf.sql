@@ -1,0 +1,9 @@
+-- 2026-12-13 Papa Duck (Romer the Roamer shelf-scan video): "Can papa duck scout do this" -> "Yes but how do I know what shelf to go to.
+-- also he shows listing price on the book to pull".
+-- New edge function scout-shelf (cloud/scout/shelf-index.ts): the shelf reader now also returns book x % / shelf y % on the photo.
+-- It also fixes the model: the old shelf action defaulted to "claude-sonnet-5", which refuses temperature -> uses claude_model now.
+-- pipeline.scout_call routes action 'shelf' to scout-shelf (all other actions still go to scout v36):
+--   'https://gdwxwiwckxthwcsrgywh.supabase.co/functions/v1/' || case when req->>'action' = 'shelf' then 'scout-shelf' else 'scout' end
+-- Scout page v21 (claude.ai artifact 5a8147ba / CBCsf5RZbfzAScuuikBvoF, version 1797208118-4816; repo scout-v21.html):
+--   snap photo after photo (queue), each photo = numbered Spot you can name, photo kept with price tags on pull books, tap to enlarge.
+-- Tested: synthetic 19-spine shelf read 100% right in 15 s; page tested in Playwright with a mocked connector (no errors).
