@@ -1,3 +1,4 @@
+// v22b (2026-12-15): BUY must also cost <= hunter_max_cost ($15) all-in.
 // v22 (2026-12-15): BUY needs the 🎯 Realistic profit >= hunter_min_profit ($30) - see the v22 block after the plan.
 // v21 (2026-11-29, Papa Duck "it needs to exclude international versions"): the scanner now marks Global / International / ISE editions
 //   (scout v36); Duck Hunter also checks the listing's own title, Amazon's title and the cover, so a Global Edition textbook on Vinted
@@ -608,6 +609,16 @@ Deno.serve(async (req) => {
         + (realMax != null && realMax > 0 ? ` · offer at most $${realMax.toFixed(2)} to make $${minP}` : ` · can't reach $${minP} realistic profit at any price`) + planText;
     } else if (verdict === "BUY" && realMax != null) {
       why = why.replace(/ · (would still work up to \$[\d.]+|offer at most \$[\d.]+(?! to make))/, realMax < price ? ` · offer at most $${realMax.toFixed(2)}` : ` · would still work up to $${realMax.toFixed(2)}`);
+    }
+    // v22b (2026-12-15, Papa Duck "I dont want to pay any more than $15 for a book" -> "$15 all-in, with shipping and fees" / "yes, I agree"):
+    //   a BUY must cost no more than pipeline.config hunter_max_cost all-in. The extension's price already includes Vinted's buyer
+    //   protection; when the listing shows no shipping, vinted_ship_est is added.
+    const [mc] = await sql`select value from pipeline.config where key = 'hunter_max_cost'`;
+    const maxCost = Number(mc?.value) || 0;
+    if (maxCost > 0 && verdict === "BUY") {
+      const [se] = await sql`select value from pipeline.config where key = 'vinted_ship_est'`;
+      const allIn = r2(cost + (ship > 0 ? 0 : Number(se?.value) || 5));
+      if (allIn > maxCost) { verdict = "PASS"; why = `Costs about $${allIn.toFixed(2)} with shipping - over your $${maxCost} limit` + (ship > 0 ? "" : " (shipping estimated)") + " · " + why; }
     }
     const out = { ok: true, ...base, verdict, why, cost, max_offer: realMax ?? maxOffer, best: best ? { store: best.store, profit: best.profit, sells: best.sells } : null, stores, hard, plan };
     await sql`insert into hunter.checks (url, isbn, title, cost, verdict, best_store, best_profit, result)
