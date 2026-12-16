@@ -1,3 +1,4 @@
+// v22 (2026-12-15): BUY needs the 🎯 Realistic profit >= hunter_min_profit ($30) - see the v22 block after the plan.
 // v21 (2026-11-29, Papa Duck "it needs to exclude international versions"): the scanner now marks Global / International / ISE editions
 //   (scout v36); Duck Hunter also checks the listing's own title, Amazon's title and the cover, so a Global Edition textbook on Vinted
 //   is a 🔴 PASS. Only textbooks ("international books are fine just textbooks I buy").
@@ -571,7 +572,7 @@ Deno.serve(async (req) => {
     const seaRow = stores.find((s: any) => s.season);
     const nowRows = stores.filter((s: any) => !s.season && s.store !== "AbeBooks" && s.sells > 0);
     const nowPick = (nowRows.filter((s: any) => s.proven).length ? nowRows.filter((s: any) => s.proven) : nowRows).sort((a: any, b2: any) => b2.sells - a.sells)[0];
-    let plan: any = null;
+    let plan: any = null, planText = "";
     if (nowPick && !hard.length) {
       const sea = seaRow?.season || base.chart?.season || null, months = sea && typeof sea.months_away === "number" ? sea.months_away : null;
       const lift = seaRow && months != null ? (months <= 3 ? 1.03 : months <= 6 ? 1.23 : 1.37) : 1;
@@ -593,10 +594,22 @@ Deno.serve(async (req) => {
         const lo = r2(safe * cuts[5]), hi = r2(Math.min(safe * cuts[15], Math.max(bestSells, real)));
         plan.range = { lo: { sells: lo, profit: r2(lo - cost) }, hi: { sells: hi, profit: r2(hi - cost) } };
       }
-      why += ` · 🛡️ Safe (sell today) ${m(plan.safe.profit)} · 🎯 Realistic${seaRow && months ? " (in season)" : ""} ${m(plan.realistic.profit)}`
+      planText = ` · 🛡️ Safe (sell today) ${m(plan.safe.profit)} · 🎯 Realistic${seaRow && months ? " (in season)" : ""} ${m(plan.realistic.profit)}`
         + (plan.range ? ` · 📊 Likely range ${m(plan.range.lo.profit)} – ${m(plan.range.hi.profit)} (middle half of real seasons)` : "");
+      why += planText;
     }
-    const out = { ok: true, ...base, verdict, why, cost, max_offer: maxOffer, best: best ? { store: best.store, profit: best.profit, sells: best.sells } : null, stores, hard, plan };
+    // v22 (2026-12-15, Papa Duck "I only want items that give me $30 profit or greater" / "make it on the realistic season profit so we would
+    //   projected like we are doing"): a BUY now also needs the 🎯 REALISTIC profit (today's price x the back-test season lift) to reach
+    //   pipeline.config hunter_min_profit (30). The most-he-can-offer number is worked from the realistic price too.
+    const realMax = plan && !hard.length ? r2(plan.realistic.sells - minP - ship) : null;
+    if (verdict === "BUY" && plan && plan.realistic.profit < minP) {
+      verdict = "PASS";
+      why = `🎯 Realistic profit $${plan.realistic.profit.toFixed(2)} is under $${minP}`
+        + (realMax != null && realMax > 0 ? ` · offer at most $${realMax.toFixed(2)} to make $${minP}` : ` · can't reach $${minP} realistic profit at any price`) + planText;
+    } else if (verdict === "BUY" && realMax != null) {
+      why = why.replace(/ · (would still work up to \$[\d.]+|offer at most \$[\d.]+(?! to make))/, realMax < price ? ` · offer at most $${realMax.toFixed(2)}` : ` · would still work up to $${realMax.toFixed(2)}`);
+    }
+    const out = { ok: true, ...base, verdict, why, cost, max_offer: realMax ?? maxOffer, best: best ? { store: best.store, profit: best.profit, sells: best.sells } : null, stores, hard, plan };
     await sql`insert into hunter.checks (url, isbn, title, cost, verdict, best_store, best_profit, result)
       values (${String(b.url || "").split("?")[0] || null}, ${base.ident.isbn || null}, ${base.ident.title || title || null}, ${cost}, ${verdict}, ${best?.store || null}, ${best?.profit ?? null}, ${sql.json(base)})`;
     return json(out);
