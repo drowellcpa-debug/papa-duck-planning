@@ -1,0 +1,9 @@
+-- 2026-12-16 Papa Duck: "just want to make sure we are not resuing numbers with the new way we are printing labels" ->
+--   "can you add that to the guages that are watched hourly".
+-- Applied as migration pd_unique_gauge_hourly:
+--   pipeline.pd_unique_check()  - hourly (cron pd-unique-check, :41). Red when a PD is on two Drafts rows, on two LIST scan records,
+--                                 or the next label number (config label_next_pd) is already in pipeline.pd_registry. Red also posts an
+--                                 'urgent' Launch Pad alert (dedupe pdunique:<date>). Changes nothing else.
+--   pipeline.pd_unique_gauge()  - reads the stored result (config pd_unique_gauge).
+--   pipeline.health_board()     - now appends the 🔢 gauge next to 🔎 eBay lookups.
+-- First run 2026-12-16 06:38 PT: green, 4,696 numbers, next label PD-6914 free.
