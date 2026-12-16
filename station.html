@@ -585,7 +585,8 @@ html.pdc .poolbox, html.pdc .pdconfirmbox { min-width:0 !important; }
 </head>
 <body>
 <div id="gwbar" style="display:none;position:sticky;top:0;z-index:999;background:#c0392b;color:#fff;padding:10px 14px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.3)"></div>
-<h1>🦆 Papa Duck Book Station v80 ⚡ Direct</h1>
+<h1>🦆 Papa Duck Book Station v81 ⚡ Direct</h1>
+<!-- v81 (2026-12-16): 📕 Hardcover / Softcover / Spiral must be answered (books) before Upload + Send; it overrides the photo reader. -->
 <!-- v80 (2026-12-16): 🏷️ Reprint a label with a corrected title (starts with the scanned title). -->
 <!-- v79 (2026-12-12): 👃 Musty smell / odour - pick Light, Medium or Strong. -->
 <!-- v78 (2026-12-10): 📥 Unit Sort (bin 901) in the bin list - label now, final bin later. -->
@@ -782,6 +783,17 @@ html.pdc .poolbox, html.pdc .pdconfirmbox { min-width:0 !important; }
     <div class="topbox actions" id="actionstack">
       <!-- v76 (2026-12-03) Papa Duck: "trying to catch all the inscriptions but I am afraid I am missing a few" / "out of privacy I never take the picture"
            / required question "at the very end before I can send to draft". Upload + Send stays locked until it is answered; Yes ticks 🖋️ Inscription. -->
+      <!-- v81 (2026-12-16) Papa Duck: "next to where you ask me if there is any writing in the book, can you also ask me to verify Hard cover or softcover"
+           (after Rome of the Caesars PD-3647 went out listed Hardcover but was a softcover with flaps). Required for books before Upload + Send. -->
+      <div id="bindq" style="border:2px solid #e0b84a;background:#fff8e1;border-radius:8px;padding:5px 7px;margin-bottom:3px">
+        <div style="font-weight:800;color:#8a5a00;font-size:.95em">📕 Hardcover or softcover? <span style="font-weight:400">(check it in your hand)</span></div>
+        <div style="display:flex;gap:6px;margin-top:4px">
+          <button type="button" id="bindhc" style="flex:1;min-height:36px;padding:3px 6px;margin:0;font-weight:800;border:2px solid #9aa7b4;border-radius:8px;background:#fff;color:#1b1b1b">Hardcover</button>
+          <button type="button" id="bindsc" style="flex:1;min-height:36px;padding:3px 6px;margin:0;font-weight:800;border:2px solid #9aa7b4;border-radius:8px;background:#fff;color:#1b1b1b">Softcover</button>
+          <button type="button" id="bindsp" style="flex:1;min-height:36px;padding:3px 6px;margin:0;font-weight:800;border:2px solid #9aa7b4;border-radius:8px;background:#fff;color:#1b1b1b">Spiral</button>
+        </div>
+        <div id="bindqnote" style="font-size:.85em;color:#8a5a00;margin-top:3px">Stiff boards = Hardcover. Bendable cover (even with flaps or a plastic wrap) = Softcover.</div>
+      </div>
       <div id="inscq" style="border:2px solid #e0b84a;background:#fff8e1;border-radius:8px;padding:5px 7px;margin-bottom:3px">
         <div style="font-weight:800;color:#8a5a00;font-size:.95em">✍️ Any writing inside? <span style="font-weight:400">(names, notes, dates)</span></div>
         <div style="display:flex;gap:6px;margin-top:4px">
@@ -2511,6 +2523,8 @@ function resetValFlags(){
   Array.prototype.forEach.call($('vsmelllvl').children, b => b.classList.remove('on'));
   inscAns = '';            // v76: the "Any writing inside?" answer starts empty for every book
   try { inscPaint(); } catch(e){}
+  bindAns = '';            // v81: Hardcover / Softcover starts empty for every book
+  try { bindPaint(); } catch(e){}
   Array.prototype.forEach.call($('vdjcond').children, b => b.classList.remove('on'));
   Array.prototype.forEach.call($('vinscact').children, b => b.classList.remove('on'));
   updateValSummary();
@@ -2975,7 +2989,7 @@ function refreshUploadGate(){
   updatePhotoNote();
   if (bookUploaded){ $('uploadbtn').disabled = true; syncTopButtons(); return; }
   const poolOk = (poolMismatch() !== 'singlehigh') || poolForced();   /* v51: batch on Qty 1-2 is allowed */
-  $('uploadbtn').disabled = !(hasWeight && dimsOk && cdOk && pdConfirmed() && photosOk() && poolOk && pdUseOk() && inscOk());
+  $('uploadbtn').disabled = !(hasWeight && dimsOk && cdOk && pdConfirmed() && photosOk() && poolOk && pdUseOk() && inscOk() && (typeof bindOk !== 'function' || bindOk()));
   syncTopButtons();
 }
 ['biglen','bigwid','bighgt'].forEach(id => $(id).addEventListener('input', refreshUploadGate));
@@ -2987,6 +3001,24 @@ $('inscpicyes').addEventListener('click', () => { if (inscAction !== 'leave' && 
 $('inscpicno').addEventListener('click', () => { if (inscAction !== 'covered') setInscAction('covered'); });
 $('vinsc').addEventListener('change', () => { if ($('vinsc').checked) inscAns = 'yes'; else if (inscAns === 'yes') inscAns = ''; inscPaint(); refreshUploadGate(); });
 inscPaint();
+// v81: required Hardcover / Softcover / Spiral answer for books (not CDs/media or games). It overrides the photo reader's format.
+var bindAns = '';
+function bindNeeded(){ return !(($('cdtoggle') && $('cdtoggle').checked) || ($('gametoggle') && $('gametoggle').checked)); }
+function bindOk(){ return !bindNeeded() || !!bindAns; }
+function bindPaint(){
+  const box = $('bindq'); if (!box) return;
+  box.style.display = bindNeeded() ? 'block' : 'none';
+  const st = (b, on) => { b.style.background = on ? '#2e7d32' : '#fff'; b.style.color = on ? '#fff' : '#1b1b1b'; b.style.borderColor = on ? '#2e7d32' : '#9aa7b4'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); };
+  st($('bindhc'), bindAns === 'Hardcover'); st($('bindsc'), bindAns === 'Paperback'); st($('bindsp'), bindAns === 'Spiral');
+  box.style.borderColor = bindAns ? '#9cc6a0' : '#e0b84a'; box.style.background = bindAns ? '#eef7ef' : '#fff8e1';
+  $('bindqnote').textContent = bindAns ? '✓ ' + (bindAns === 'Paperback' ? 'Softcover' : bindAns) + ' — the listing will say exactly this.' : 'Stiff boards = Hardcover. Bendable cover (even with flaps or a plastic wrap) = Softcover.';
+}
+function bindSet(v){ bindAns = v; bindPaint(); refreshUploadGate(); }
+$('bindhc').addEventListener('click', () => bindSet('Hardcover'));
+$('bindsc').addEventListener('click', () => bindSet('Paperback'));
+$('bindsp').addEventListener('click', () => bindSet('Spiral'));
+['cdtoggle','gametoggle'].forEach(id => { const el = $(id); if (el) el.addEventListener('change', () => { bindPaint(); refreshUploadGate(); }); });
+bindPaint();
 $('newbookbtn-hdr').addEventListener('click', () => $('newbookbtn').click());
 $('redoupload').addEventListener('click', e => {
   e.preventDefault();
@@ -3771,6 +3803,7 @@ let sending = false;
 function stationTell(item){
   const L = ['FROM THE BOOK STATION — Papa Duck filled this in with the book in his hands:'];
   if (item.ovr) L.push('- This is a redo of an existing book with new photos.');
+  if (item.binding) L.push('- 📕 BINDING (checked by hand): ' + (item.binding === 'Paperback' ? 'SOFTCOVER / paperback' : item.binding.toUpperCase()) + ' — the listing must say this' + (item.binding !== 'Hardcover' ? ', and it has NO dust jacket' : '') + '.');
   (item.cdet || []).forEach(function(c){ L.push('- ' + c); });
   (item.vflags || []).forEach(function(v){ L.push('- ' + v.label + (v.note ? ': ' + String(v.note).slice(0, 260) : '')); });
   if (item.lib) L.push('- Ex-library: he flagged library markings.');
@@ -3791,6 +3824,22 @@ function stationTell(item){
   if (t.length > 1950) t = t.slice(0, 1947) + '...';
   return t;
 }
+// v81: Papa Duck's Hardcover / Softcover answer (book in hand) wins over the photo reader. A softcover never "has a dust jacket"
+//   (flaps under a Mylar wrap fooled the reader on PD-3647).
+function bindIdent(item){
+  const raw = item.ident || '';
+  if (!item.binding) return raw;
+  let o = null;
+  try { o = typeof raw === 'object' && raw ? JSON.parse(JSON.stringify(raw)) : JSON.parse(String(raw).replace(/```json|```/g, '').trim()); } catch(e){ o = null; }
+  if (!o || typeof o !== 'object') return raw;
+  o.format = item.binding;
+  o.format_checked_by_hand = true;
+  if (item.binding !== 'Hardcover') {
+    if (o.dust_jacket && !/^none/i.test(String(o.dust_jacket))) o.dust_jacket = 'none (softcover - checked by hand)';
+    if (Array.isArray(o.condition_notes)) o.condition_notes = o.condition_notes.filter(function(n){ return !/dust jacket/i.test(String(n)); });
+  }
+  return JSON.stringify(o, null, 2);
+}
 function draftPayload(item){
   const keep = pdBlur;
   if (item.blur) pdBlur = { on:true, zone:item.blur.zone, mode:item.blur.mode, scope:item.blur.scope, dx:0, dy:0, w:PD_DEF_W, h:PD_DEF_H };
@@ -3800,7 +3849,7 @@ function draftPayload(item){
   return {
     token: DRAFTS_TOKEN, pd: item.label,
     photos: (item.urls || []).map(function(u, i){ return { url: u, name: (item.fnames && item.fnames[i]) || '' }; }),
-    ident: item.ident || '', grade: item.grade || '', qty: item.qty || '1', cost: item.cost || '', vendor: item.vendor || '',
+    ident: bindIdent(item), grade: item.grade || '', qty: item.qty || '1', cost: item.cost || '', vendor: item.vendor || '',
     pool: item.pool || '', lib: !!item.lib, is_set: !!item.set, set_books: item.setBooks || [],
     weight_lb: (item.big && item.big.wt) || null,
     channel: item.amazon ? 'amazon' : (item.chanOnly || 'both'),
@@ -4042,6 +4091,7 @@ window.closeArchView = function(){ pdArchView = null; $('archview').innerHTML=''
 function saveToHistory(label, urls, ovr, ident, qty, cost, notes, isSet, setCount, isLib, big, isMedia, isGame, grade, cdet, vflags, mediaExtra, isBatch, isAmazon, asin, amzPrice, fnames, chanOnlyV, chanPriceV, vendorV, setBooksV, familyV){
   const h = getHist();
   h.unshift({ label, urls, ovr: !!ovr, ident: ident||null, qty: qty||'1', cost: cost||'', notes: notes||'', set: !!isSet, setCount: setCount||'', lib: !!isLib, big: big||null, media: !!isMedia, game: !!isGame, grade: grade||'', cdet: cdet||[], vflags: vflags||[], mediaExtra: mediaExtra||'', mediaType: (isMedia && MEDIA_TYPES[mediaType]) ? MEDIA_TYPES[mediaType].name : '', batch: !!isBatch, pool: poolChoice, amazon: !!isAmazon, asin: asin||'', amzPrice: amzPrice||'', fnames: fnames||[], chanOnly: chanOnlyV||'', chanPrice: chanPriceV||'', vendor: vendorV||'', setBooks: setBooksV||[], family: familyV||null, dj: djCond||'', insc: inscAction||'', blur: pdBlur.on ? { zone:pdBlur.zone, mode:pdBlur.mode, scope:pdBlur.scope, words:pdZoneWords() } : null, ts: new Date().toLocaleString() });
+  if (h[0] && typeof bindAns === 'string' && bindAns && !isMedia && !isGame) h[0].binding = bindAns;   // v81
   writeHist(h);
   renderHistory();
   return h[0];
