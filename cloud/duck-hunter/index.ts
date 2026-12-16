@@ -1,3 +1,4 @@
+// v23 (2026-12-15): sweep_config / sweep_seen / sweep_log + sweep checks post Launch Pad finds (Rule DD).
 // v22b (2026-12-15): BUY must also cost <= hunter_max_cost ($15) all-in.
 // v22 (2026-12-15): BUY needs the 🎯 Realistic profit >= hunter_min_profit ($30) - see the v22 block after the plan.
 // v21 (2026-11-29, Papa Duck "it needs to exclude international versions"): the scanner now marks Global / International / ISE editions
@@ -380,6 +381,34 @@ Deno.serve(async (req) => {
     const b = await req.json().catch(() => ({}));
     const action = String(b.action || "check");
     if (action === "ping") return json({ ok: true });
+    // ---------- v23 (2026-12-15, Papa Duck "dig deeper need a more automtiac way"): the add-on's own Vinted sweep (Rule DD) ----------
+    //   sweep_config -> on/off, timing and his saved searches; sweep_seen {items:[{id,url,title,price}]} -> only the ones never seen;
+    //   sweep_log {searches, listed, new_, checked, buys, note, favs:[{id,fav}]} -> one run row. The checks themselves are normal
+    //   "check" calls with sweep:true and item_id, recorded below. The add-on never buys anything.
+    if (action === "sweep_config") {
+      const cf = await sql`select key, value from pipeline.config where key like 'hunter_sweep_%' or key in ('hunter_min_profit','hunter_max_cost')`;
+      const c: Record<string, string> = {}; for (const r of cf) c[r.key] = String(r.value);
+      const qs = await sql`select q from hunter.sweep_searches where on_ order by id`;
+      return json({ ok: true, on: c.hunter_sweep_on === "true", every_min: Number(c.hunter_sweep_every_min) || 180, per_run: Number(c.hunter_sweep_per_run) || 6,
+        price_to: Number(c.hunter_sweep_price_to) || 9, hours: c.hunter_sweep_hours || "7-22", min_profit: Number(c.hunter_min_profit) || 30,
+        max_cost: Number(c.hunter_max_cost) || 15, searches: qs.map((r: any) => r.q) });
+    }
+    if (action === "sweep_seen") {
+      const items = (Array.isArray(b.items) ? b.items : []).slice(0, 400).map((x: any) => ({ id: String(x.id || "").replace(/\D/g, ""), url: String(x.url || "").split("?")[0].slice(0, 400),
+        title: String(x.title || "").slice(0, 250), price: Number(x.price) || null })).filter((x: any) => x.id);
+      const fresh: any[] = [];
+      for (const x of items) {
+        const r = await sql`insert into hunter.sweep_seen (item_id, url, title, price) values (${x.id}, ${x.url}, ${x.title}, ${x.price}) on conflict (item_id) do nothing returning item_id`;
+        if (r.length) fresh.push(x);
+      }
+      return json({ ok: true, fresh });
+    }
+    if (action === "sweep_log") {
+      for (const f of (Array.isArray(b.favs) ? b.favs : [])) await sql`update hunter.sweep_finds set fav = ${!!f.fav} where item_id = ${String(f.id || "")}`;
+      await sql`insert into hunter.sweep_runs (searches, listed, new_, checked, buys, note) values (${Number(b.searches) || 0}, ${Number(b.listed) || 0}, ${Number(b.new_) || 0},
+        ${Number(b.checked) || 0}, ${Number(b.buys) || 0}, ${String(b.note || "").slice(0, 500)})`;
+      return json({ ok: true });
+    }
     const [sp] = await sql`select value from backup.config where key = 'scout_pin'`;
     const scout = (body: any) => fetch(SCOUT, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pin: sp?.value, ...body }) })
       .then((r) => r.json());
@@ -623,6 +652,17 @@ Deno.serve(async (req) => {
     const out = { ok: true, ...base, verdict, why, cost, max_offer: realMax ?? maxOffer, best: best ? { store: best.store, profit: best.profit, sells: best.sells } : null, stores, hard, plan };
     await sql`insert into hunter.checks (url, isbn, title, cost, verdict, best_store, best_profit, result)
       values (${String(b.url || "").split("?")[0] || null}, ${base.ident.isbn || null}, ${base.ident.title || title || null}, ${cost}, ${verdict}, ${best?.store || null}, ${best?.profit ?? null}, ${sql.json(base)})`;
+    if (b.sweep && b.item_id) {
+      const iid = String(b.item_id).replace(/\D/g, ""), real = plan?.realistic?.profit ?? null, u = String(b.url || "").split("?")[0];
+      await sql`update hunter.sweep_seen set checked_at = now(), verdict = ${verdict}, realistic = ${real}, why = ${why.slice(0, 500)} where item_id = ${iid}`;
+      if (verdict === "BUY") {
+        const t = String(base.ident?.title || title || "Vinted book").slice(0, 70);
+        await sql`insert into hunter.sweep_finds (item_id, url, title, cost, realistic, best, why) values (${iid}, ${u}, ${t}, ${cost}, ${real}, ${best?.profit ?? null}, ${why.slice(0, 800)})
+          on conflict (item_id) do nothing`;
+        await sql`select pipeline.alert_add('Vinted', ${"🟢 Vinted find: " + t + " — $" + cost.toFixed(2) + ", realistic profit $" + (real ?? best?.profit ?? 0).toFixed(2)},
+          ${"Duck Hunter found this on its own. " + why.slice(0, 600) + " Tap the link to look and buy it yourself - it is saved in your Vinted favorites."}, null, ${u}, 'issue', ${"vsweep:" + iid})`.catch(() => null);
+      }
+    }
     return json(out);
   } catch (e) {
     return json({ ok: false, error: String((e as Error)?.message || e).slice(0, 300) }, 500);

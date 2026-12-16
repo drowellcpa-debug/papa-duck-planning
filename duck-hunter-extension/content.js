@@ -1,9 +1,31 @@
 // 🦆 Duck Hunter - Papa Duck's book checker on Vinted (2026-11-17).
 // Papa Duck: "see if we can do that ourselves" (like BookMine Hunter) + "add sell on ebay as well ... as long as it sells somewhere".
 // Reads the listing he is looking at (title, ISBN, price, shipping), asks the Papa Duck cloud, shows one clear call.
-// It never clicks anything on Vinted and never buys anything. 🛒 Bought it only logs the buy in Scout Buys.
+// It never buys anything. 🛒 Bought it only logs the buy in Scout Buys.
+// v2.0 (2026-12-15, Papa Duck "dig deeper need a more automtiac way" / "click favorite" / "lets not do auto buy, that is scarry"):
+//   the add-on sweeps his saved Vinted searches by itself (background.js). On a sweep tab (?dh_sweep=1) this script shows no panel,
+//   reads the listing when asked, and taps ONLY the ❤️ favorite heart for a 🟢 BUY. Never Buy now, never Make an offer, never Message.
 (() => {
   if (window.__duckHunter) return; window.__duckHunter = true;
+  const SWEEP_TAB = /[?&]dh_sweep=1\b/.test(location.search);
+  function favorite() {
+    const bad = /buy|offer|message|checkout|pay|bundle|follow/;
+    const cands = [...document.querySelectorAll('button,[role="button"]')].filter((b) => {
+      const t = ((b.getAttribute("aria-label") || "") + " " + (b.getAttribute("data-testid") || "") + " " + (b.title || "")).toLowerCase();
+      return /favou?rite|heart/.test(t) && !bad.test(t);
+    });
+    const btn = cands[0];
+    if (!btn) return { fav: false, why: "no heart button found" };
+    const lab = (btn.getAttribute("aria-label") || "").toLowerCase();
+    if (btn.getAttribute("aria-pressed") === "true" || /remove|unfavou?rite|added/.test(lab)) return { fav: true, already: true };
+    btn.click();
+    return { fav: true };
+  }
+  chrome.runtime.onMessage.addListener((m, _s, reply) => {
+    if (!m) return;   // only the add-on itself can send these (chrome.tabs.sendMessage)
+    if (m.type === "dh_read") { try { reply({ ok: true, L: readListing() }); } catch (e) { reply({ ok: false, error: String(e) }); } return; }
+    if (m.type === "dh_fav") { try { reply(favorite()); } catch (e) { reply({ fav: false, why: String(e) }); } return; }
+  });
   const GREEN = "#1E5B43";
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const money = (n) => (n == null || isNaN(n) ? "—" : (n < 0 ? "-$" : "$") + Math.abs(Number(n)).toFixed(2));
@@ -384,6 +406,7 @@
   function onPage() {
     const u = location.href.split("?")[0];
     if (u === lastUrl) return; lastUrl = u;
+    if (SWEEP_TAB) return;   // v2.0: the sweep tab is read by background.js - no panel, no automatic check
     if (!/\/items\/\d+/.test(u)) { state.listing = null; state.res = null; recentOpen = false; recentMsg = ""; showRecent(); return; }
     if (!host.isConnected) document.documentElement.appendChild(host);
     state = { ...state, listing: null, res: null, edit: false, err: "", boughtMsg: "", loading: false };

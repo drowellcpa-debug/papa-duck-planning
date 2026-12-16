@@ -1,17 +1,44 @@
 {
   "manifest_version": 3,
   "name": "Duck Hunter - Papa Duck",
-  "version": "1.9.1",
-  "description": "Papa Duck's book checker for Vinted: eBay, Amazon and AbeBooks prices, profit and a clear BUY or PASS.",
-  "icons": { "16": "icon16.png", "48": "icon48.png", "128": "icon128.png" },
-  "background": { "service_worker": "background.js" },
-  "permissions": ["storage"],
-  "host_permissions": ["https://gdwxwiwckxthwcsrgywh.supabase.co/*"],
+  "version": "2.0.0",
+  "description": "Papa Duck's book checker for Vinted: eBay, Amazon and AbeBooks prices, profit and a clear BUY or PASS. Sweeps his saved Vinted searches by itself (never buys).",
+  "icons": {
+    "16": "icon16.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": [
+    "storage",
+    "alarms",
+    "tabs",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://gdwxwiwckxthwcsrgywh.supabase.co/*",
+    "https://www.vinted.com/*",
+    "https://vinted.com/*"
+  ],
   "content_scripts": [
     {
-      "matches": ["https://www.vinted.com/*", "https://vinted.com/*"],
-      "js": ["content.js"],
+      "matches": [
+        "https://www.vinted.com/*",
+        "https://vinted.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
       "run_at": "document_idle"
     }
-  ]
+  ],
+  "action": {
+    "default_title": "Duck Hunter - click to sweep Vinted now",
+    "default_icon": {
+      "16": "icon16.png",
+      "48": "icon48.png"
+    }
+  }
 }
