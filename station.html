@@ -585,7 +585,8 @@ html.pdc .poolbox, html.pdc .pdconfirmbox { min-width:0 !important; }
 </head>
 <body>
 <div id="gwbar" style="display:none;position:sticky;top:0;z-index:999;background:#c0392b;color:#fff;padding:10px 14px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.3)"></div>
-<h1>🦆 Papa Duck Book Station v79 ⚡ Direct</h1>
+<h1>🦆 Papa Duck Book Station v80 ⚡ Direct</h1>
+<!-- v80 (2026-12-16): 🏷️ Reprint a label with a corrected title (starts with the scanned title). -->
 <!-- v79 (2026-12-12): 👃 Musty smell / odour - pick Light, Medium or Strong. -->
 <!-- v78 (2026-12-10): 📥 Unit Sort (bin 901) in the bin list - label now, final bin later. -->
 <!-- v77 (2026-12-07): PD label - barcode narrower (63->57vw) so "Bin NN" sits a little more to the left. -->
@@ -2723,10 +2724,25 @@ function prescanShow(){
         '🏷️ <b>' + r.pd + '</b> was pre-scanned as:<div style="font-weight:800;font-size:1.05em;margin:2px 0">' + qcEsc(r.title || '(no title)') + '</div>' +
         (r.bin ? 'Bin ' + r.bin + ' · ' : '') + (pile && pile !== 'LIST' ? '<b style="color:var(--err)">sorted to ' + qcEsc(pile) + '</b> · ' : '') +
         '<b>Is this the book in your hand?</b> If not, the tag may have fallen off another book.' +
-        '<div style="margin-top:6px"><button type="button" id="lblreprint" style="min-height:36px;font-weight:700;border-radius:8px">🖨️ Reprint this label</button></div>' +
+        '<div style="margin-top:6px"><label style="font-size:.9em">Title on the label (fix it if the scanner picked the wrong one):</label>' +
+        '<input id="lbltitlefix" style="width:100%;box-sizing:border-box;font-size:1em;padding:6px;margin:3px 0;border:1px solid #9bb;border-radius:6px">' +
+        '<button type="button" id="lblreprint" style="min-height:36px;font-weight:700;border-radius:8px">🖨️ Reprint this label</button> <span id="lblfixnote" class="muted" style="font-size:.9em"></span></div>' +
         notListRow(r, pile) + '</div>';
       wireNotList(r, d);
-      const rp = $('lblreprint'); if (rp) rp.onclick = () => printPdLabel(r.pd, r.title || '', r.bin);
+      // v80 (2026-12-16) Papa Duck: "the scanner has picked the wrong book title and i need to print the corrected ticket title" /
+      //   "It should fill it automtaicaly what was scanned": the box starts with the scanned title; fix it, then Reprint. The corrected
+      //   title is saved on the scan record (pipeline.label_add reprint) - the PD NUMBER never changes.
+      const tf = $('lbltitlefix'); if (tf) tf.value = r.title || '';
+      const rp = $('lblreprint'); if (rp) rp.onclick = async () => {
+        const t = ((tf && tf.value) || '').trim() || r.title || '';
+        const note = $('lblfixnote');
+        if (t && t !== (r.title || '') && r.id) {
+          try { await dq2('select pipeline.label_add(' + sq(t) + ', ' + (Number(r.bin) > 0 ? Number(r.bin) : 0) + ', ' + sq(QC_WHO) + ', ' + Number(r.id) + ') as r'); r.title = t;
+                if (note) note.textContent = '✅ Title fixed'; }
+          catch (e) { if (note) note.textContent = "⚠️ Couldn't save the new title (" + (e.message || e) + ') - printing it anyway'; }
+        }
+        printPdLabel(r.pd, t, r.bin);
+      };
     } catch(e){ if (prescanFor === d) el.innerHTML = ''; }
   }, 450);
 }
