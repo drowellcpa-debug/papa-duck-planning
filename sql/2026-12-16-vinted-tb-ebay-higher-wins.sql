@@ -1,0 +1,5 @@
+-- 2026-12-16 Papa Duck: "if ebay is higher go with ebay price".
+-- pipeline.vinted_tb_keepa: after picking the Keepa/Duck Hunter delivered price, the eBay MEDIAN delivered price of
+-- same-or-better copies (5+ copies) wins when it is higher. Applied with a DO block (pg_get_functiondef + replace, anchor checked).
+-- Re-priced tonight: PD-0478 $7.99 -> $17.99, PD-0484 $8.99 -> $19.99, PD-0481 stays $7.99 (Rule CY lifts it to $9.95 at blast off).
+-- Holds (Duck Hunter season top) were already above eBay, so unchanged.
