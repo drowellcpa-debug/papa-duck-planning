@@ -1,4 +1,4 @@
-// Papa Duck - Edge Function "amazon-watch" v2 (2026-11-05; v2: a slow returns report is picked up next run, warning only after 3 slow runs). Papa Duck: "Can you automatically with amazon api look for issues like return asked for"
+// Papa Duck - Edge Function "amazon-watch" v3 (2026-12-16: urgent "REFUND NOW" card for every unrefunded Amazon return; v2 2026-11-05; v2: a slow returns report is picked up next run, warning only after 3 slow runs). Papa Duck: "Can you automatically with amazon api look for issues like return asked for"
 // (after a return request on PD-3190 never reached his email). Read-only. Runs from cron pd-amazon-watch every 2 hours and posts Launch Pad alerts:
 //   1) RETURN REQUESTS  - SP-API report GET_FLAT_FILE_RETURNS_DATA_BY_RETURN_DATE (last 30 days): one alert per return (order + RMA),
 //                         plain-words reason; "Pending" ones are marked urgent (Amazon wants an answer within 2 business days).
@@ -74,6 +74,17 @@ Deno.serve(async (req) => {
             (pending ? " Amazon wants an answer within 2 business days - open Seller Central > Orders > Manage Returns." : "") +
             (SAFE_T.test(code) ? " When it comes back: photograph the package before opening and the book after - if it isn't what the buyer said, a SAFE-T claim can get your money back." : ""),
             pd, pending ? "issue" : "question", `amzret:${order}:${rma}:${pending ? "p" : "a"}`);
+          // v3 (2026-12-16) Papa Duck: "always remind me to refund, I dont want to screw with amazon they are getting agressive".
+          // Every Amazon return not yet refunded gets an URGENT "refund it" card (once per return; it stays until he clears it).
+          const refunded = Number(col(r, "Refunded Amount") || 0), amt = col(r, "Order Amount");
+          const done = pd ? (await sql`select 1 from pipeline.alerts where pd = ${pd} and created_at > now() - interval '45 days' and (title ilike 'Refund issued%' or title ilike '%refunded%')`).length > 0 : false;
+          if (!refunded && !done && !/closed|reject|cancel/i.test(status)) {
+            await post(`💵 REFUND NOW: ${sku || order} Amazon return`,
+              `${col(r, "Item Name").slice(0, 90)} · order ${order}${amt ? " · order total $" + amt : ""}. Your rule: refund Amazon returns right away - it keeps Amazon happy. ` +
+              `Tell Claude "refund ${sku || order}" (sign in when Amazon asks) or Seller Central > Orders > Manage Returns > Issue refund. ` +
+              `Then photograph the box and the book when it arrives.`,
+              pd, "urgent", `amzrefundnow:${order}:${rma}`);
+          }
         }
       } else if (/CANCELLED|FATAL/.test(st?.processingStatus || "") && st?.processingStatus !== "CANCELLED") out.errors.push("returns report " + st.processingStatus);
     } catch (e) { out.errors.push(String((e as Error).message || e).slice(0, 200)); }
