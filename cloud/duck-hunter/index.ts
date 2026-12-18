@@ -1,5 +1,6 @@
 // v23 (2026-12-15): sweep_config / sweep_seen / sweep_log + sweep checks post Launch Pad finds (Rule DD).
 // v22b (2026-12-15): BUY must also cost <= hunter_max_cost ($15) all-in.
+// v25 (2026-12-17): custom college editions (ISBN 0-536 / 978-0-536, "Custom Edition", "Compiled by", "Taken from", or the cover reader sees one) are a hard PASS.
 // v24 (2026-12-17): Papa Duck "lets change my profit to 25" -> hunter_min_profit 25; the reply now carries min_profit so the gauge shows the real goal (it said $20).
 // v22 (2026-12-15): BUY needs the 🎯 Realistic profit >= hunter_min_profit ($30) - see the v22 block after the plan.
 // v21 (2026-11-29, Papa Duck "it needs to exclude international versions"): the scanner now marks Global / International / ISE editions
@@ -351,8 +352,9 @@ Rules:
 - edition: e.g. "5th edition" only if the photos show it.
 - is_book: false if this is not a book.
 - tgatb: true only if it is The Good and the Beautiful / Jenny Phillips material.
+- custom: true only if a photo shows "Custom Edition", "Custom Publishing", "Compiled by", "Taken from", a college/university course name printed as part of the cover, or an ISBN beginning 0-536 / 978-0-536 (Pearson Custom).
 - international: true only if a photo shows "International Edition", "Global Edition", "International Student Edition"/"ISE", an Indian/Asian/Eastern Economy edition, or "Not for sale in the USA" / "Authorized for sale only in".
-Answer ONLY JSON: {"is_book":true,"title":"","author":"","author_from_seller":false,"edition":"","year":"","format":"Paperback | Hardcover | Spiral | Other","isbn_seen":"","isbn_clear":true,"tgatb":false,"international":false,"confidence":"high | medium | low"}`;
+Answer ONLY JSON: {"is_book":true,"title":"","author":"","author_from_seller":false,"edition":"","year":"","format":"Paperback | Hardcover | Spiral | Other","isbn_seen":"","isbn_clear":true,"tgatb":false,"international":false,"custom":false,"confidence":"high | medium | low"}`;
   for (let a = 1; a <= 2; a++) {
     const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(45000),
       headers: { "x-api-key": Deno.env.get("ANTHROPIC_API_KEY")!, "anthropic-version": "2023-06-01", "content-type": "application/json" },
@@ -576,6 +578,14 @@ Deno.serve(async (req) => {
     const intlStrong = /\b(global|indian|asian|south asian|eastern economy|low[- ]price)\s+edition\b|\binternational\s+student\s+ed/i.test(intlTxt) || /\bISE\b/.test(String(title) + " " + String(base.ident.title || ""));
     const intlWord = cover?.international === true || /\binternational\s+edition\b|not for sale in the (usa|u\.s\.a?\.?|united states|us)\b|(authori[sz]ed|licensed) for sale only in/i.test(intlTxt);
     if (!hard.some((h: string) => /International/i.test(h)) && (intlStrong || (isText && intlWord))) hard.unshift("International / Global textbook — not for US resale");
+    // v25 (2026-12-17) Papa Duck: "make sure the duck hunter excludes these" (PD-0487: a Vinted "Essentials of Sociology" listed with the
+    //   regular ISBN arrived as a Pearson CUSTOM college edition, ISBN 0-536-...). Custom editions are always a PASS.
+    const isbnAll = [b.isbn, base.ident.isbn, cover?.isbn_seen].map((x: unknown) => String(x || "").replace(/[^0-9Xx]/g, "")).join(" ");
+    const customTxt = [title, base.ident.title, base.ident.edition].join(" "), descTxt = String(b.desc || "").slice(0, 1500);
+    const customHit = cover?.custom === true || /(^|\s)(0536|9780536)/.test(isbnAll) ||
+      /\bcustom\s+(edition|ed\.|publishing|printing)\b|\bcompiled\s+by\b|\btaken\s+from\b/i.test(customTxt) ||
+      /\bcustom\s+(edition|publishing|printing)\b/i.test(descTxt);
+    if (customHit && !hard.some((h: string) => /Custom/i.test(h))) hard.unshift("Custom college edition — always a pass (sells for much less than the regular edition)");
     const [mp] = await sql`select value from pipeline.config where key = 'hunter_min_profit'`;
     const minP = Number(mp?.value) || 25;
     let verdict = "PASS", why = "";
