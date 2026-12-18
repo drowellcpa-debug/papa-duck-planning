@@ -1,5 +1,6 @@
 // v23 (2026-12-15): sweep_config / sweep_seen / sweep_log + sweep checks post Launch Pad finds (Rule DD).
 // v22b (2026-12-15): BUY must also cost <= hunter_max_cost ($15) all-in.
+// v24 (2026-12-17): Papa Duck "lets change my profit to 25" -> hunter_min_profit 25; the reply now carries min_profit so the gauge shows the real goal (it said $20).
 // v22 (2026-12-15): BUY needs the 🎯 Realistic profit >= hunter_min_profit ($30) - see the v22 block after the plan.
 // v21 (2026-11-29, Papa Duck "it needs to exclude international versions"): the scanner now marks Global / International / ISE editions
 //   (scout v36); Duck Hunter also checks the listing's own title, Amazon's title and the cover, so a Global Edition textbook on Vinted
@@ -576,7 +577,7 @@ Deno.serve(async (req) => {
     const intlWord = cover?.international === true || /\binternational\s+edition\b|not for sale in the (usa|u\.s\.a?\.?|united states|us)\b|(authori[sz]ed|licensed) for sale only in/i.test(intlTxt);
     if (!hard.some((h: string) => /International/i.test(h)) && (intlStrong || (isText && intlWord))) hard.unshift("International / Global textbook — not for US resale");
     const [mp] = await sql`select value from pipeline.config where key = 'hunter_min_profit'`;
-    const minP = Number(mp?.value) || 20;
+    const minP = Number(mp?.value) || 25;
     let verdict = "PASS", why = "";
     const bp = best ? best.profit : 0;
     if (hard.length) { verdict = "PASS"; why = hard[0]; }
@@ -649,7 +650,8 @@ Deno.serve(async (req) => {
       const allIn = r2(cost + (ship > 0 ? 0 : Number(se?.value) || 5));
       if (allIn > maxCost) { verdict = "PASS"; why = `Costs about $${allIn.toFixed(2)} with shipping - over your $${maxCost} limit` + (ship > 0 ? "" : " (shipping estimated)") + " · " + why; }
     }
-    const out = { ok: true, ...base, verdict, why, cost, max_offer: realMax ?? maxOffer, best: best ? { store: best.store, profit: best.profit, sells: best.sells } : null, stores, hard, plan };
+    const out = { ok: true, ...base, verdict, why, cost, min_profit: minP, max_offer: realMax ?? maxOffer,   // v24: min_profit feeds the gauge's "your $X goal"
+      best: best ? { store: best.store, profit: best.profit, sells: best.sells } : null, stores, hard, plan };
     await sql`insert into hunter.checks (url, isbn, title, cost, verdict, best_store, best_profit, result)
       values (${String(b.url || "").split("?")[0] || null}, ${base.ident.isbn || null}, ${base.ident.title || title || null}, ${cost}, ${verdict}, ${best?.store || null}, ${best?.profit ?? null}, ${sql.json(base)})`;
     if (b.sweep && b.item_id) {
