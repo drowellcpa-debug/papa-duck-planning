@@ -85,12 +85,21 @@ const ls = { get(k){ try { return localStorage.getItem(k); } catch(e){ return nu
 let cur = null, tally = {};
 // 2026-11-12 Papa Duck: "if they mess up on a sticker does it give them the ability to see what they scanned in last and fix it?"
 let recent = []; try { recent = JSON.parse(ls.get(RECENT_KEY) || '[]'); } catch(e){ recent = []; }
-function remember(bin, title, pd, box){ if (!cur) return; recent = [{ id: cur.pile_id, bin, title: title || '', pd: pd || '', box: box || null }].concat(recent.filter((r) => r.id !== cur.pile_id)).slice(0, 15); ls.set(RECENT_KEY, JSON.stringify(recent)); }
+// 2026-12-20 Papa Duck "Also price needs to show": the price rides along with each sorted book (a Goodwill-verdict book kept for LIST
+//   has no j.list - its price is in list_price / the "Would list for about $X" reason).
+function priceOf(j){ if (!j) return null; const v = Number(j.list != null ? j.list : j.list_price); if (v > 0) return v; const m = String(j.reason || '').match(/about \$([\d.]+)/); return m ? Number(m[1]) : null; }
+const money = (v) => Number(v) > 0 ? '$' + Number(v).toFixed(2) : '';
+function remember(bin, title, pd, box){ if (!cur) return;
+  const m = String(title || '').match(/\s*·\s*\$([\d.,]+)\s*$/); const old = recent.find((r) => r.id === cur.pile_id);
+  const price = priceOf(cur) || (m ? Number(m[1].replace(/,/g, '')) : null) || (old && old.price) || null;
+  title = String(title || '').replace(/\s*·\s*\$[\d.,]+\s*$/, '');
+  recent = [{ id: cur.pile_id, bin, title: title || '', pd: pd || '', box: box || null, price }].concat(recent.filter((r) => r.id !== cur.pile_id)).slice(0, 15); ls.set(RECENT_KEY, JSON.stringify(recent)); }
 const DOT = { LIST: '🟢', VINTED: '🟣', SELL: '🔵', GOODWILL: '⚪', TOSS: '🔴', ASK: '🟡', BASKET: '🧺', LOT: '📚' };
+function rPrice(r){ if (r.price) return r.price; const m = String(r.title || '').match(/\s*·\s*\$([\d.,]+)\s*$/); return m ? Number(m[1].replace(/,/g, '')) : null; }
 function recentHtml(){
   if (!recent.length) return '';
   return `<div class="recent"><h2>Last books sorted</h2>` + recent.slice(0, 10).map((r, i) => `<div class="rrow"><span class="dot">${DOT[r.bin] || '•'}</span>
-    <span class="t">${r.pd ? `<span class="pd">${esc(r.pd)}</span> · ` : ''}${r.box ? `<b>${esc(binLabel(r.box))}</b> · ` : ''}${esc(r.title || '(no title)')}</span>
+    <span class="t">${r.pd ? `<span class="pd">${esc(r.pd)}</span> · ` : ''}${rPrice(r) ? `<b class="pr" style="color:#1e7d46">${money(rPrice(r))}</b> · ` : ''}${r.box ? `<b>${esc(binLabel(r.box))}</b> · ` : ''}${esc(String(r.title || '(no title)').replace(/\s*·\s*\$[\d.,]+\s*$/, ''))}</span>
     ${r.bin === 'LIST' && r.pd ? `<button data-rp="${i}" aria-label="Reprint ${esc(r.pd)} label">🖨️ Reprint</button>` : ''}
     ${r.bin === 'LIST' && r.id ? `<button data-fix="${i}">✏️ ${r.pd ? 'Fix' : 'Add sticker'}</button>` : ''}</div>`).join('') + `</div>`;
 }
@@ -277,13 +286,14 @@ function home(note){
         if (!res || !res.ok || res.pd !== String(r.pd).toUpperCase()) throw new Error('Title not saved' + (res && res.error ? ': ' + res.error : '') + ' - nothing printed');
         r.title = title; ls.set(RECENT_KEY, JSON.stringify(recent));
         const row = b.closest('.rrow'); const t = row && row.querySelector('.t');
-        if (t) t.innerHTML = `<span class="pd">${esc(r.pd)}</span> · ${r.box ? `<b>${esc(binLabel(r.box))}</b> · ` : ''}${esc(title)}`;
+        if (t) t.innerHTML = `<span class="pd">${esc(r.pd)}</span> · ${r.price ? `<b class="pr" style="color:#1e7d46">${money(r.price)}</b> · ` : ''}${r.box ? `<b>${esc(binLabel(r.box))}</b> · ` : ''}${esc(title)}`;
       }
       if (btOk() && await btPrint(r.pd, title, r.box || null, true)) { b.textContent = '✅ Printed'; setTimeout(() => { b.textContent = was; b.disabled = false; }, 2500); return; }
       await sharePng(await labelPng(r.pd, title, r.box || null), r.pd);
     } catch(e){ if (!(e && (e.name === 'NotFoundError' || e.name === 'AbortError'))) alert('Reprint ' + r.pd + ': ' + (e.message || e) + '\n\nBackup: the Share → Jadens way still works.'); }
     b.textContent = was; b.disabled = false;
   });
+  fillPrices();
   const inp = $('isbn'); inp.focus();
   inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); const v = inp.value.replace(/[^0-9Xx]/g, '').toUpperCase();
     const ok = (d) => { if (d.length === 10) { let t = 0; for (let i = 0; i < 10; i++) t += (d[i] === 'X' ? 10 : +d[i]) * (10 - i); return t % 11 === 0; }
@@ -342,7 +352,7 @@ async function decide(j){
     return;
   }
   // 2026-11-14 Papa Duck: "the title and price should show up" - every result shows the book's title and list price
-  const title = (j.ident && j.ident.title ? j.ident.title : 'Title not found') + (j.list != null && Number(j.list) > 0 ? ` · $${Number(j.list).toFixed(2)}` : '');
+  const title = (j.ident && j.ident.title ? j.ident.title : 'Title not found') + (priceOf(j) ? ` · ${money(priceOf(j))}` : '');
   let v = String(j.verdict || '').toUpperCase();
   // 2026-11-13: under the $7.99 minimum it is Goodwill anyway - skip the family set-aside
   if (j.family && j.list != null && Number(j.list) < 7.99) { j.family = ''; v = 'GOODWILL'; try { if (j.pile_id) await api('pile', { id: j.pile_id, pile: 'GOODWILL' }); } catch(e){} }
@@ -699,7 +709,7 @@ async function labelFlow(title, box){
   const show = (note) => {
     $('app').innerHTML = `<div class="res LIST"><div class="bin">✅ ${esc(res.pd)}</div>
       <div class="what">${box ? 'Stick the label on, then put it in' : 'Stick the label on. No bin for this one.'}</div>${box ? `<div class="binbig">${binBig(box)}</div>` : ''}
-      <div class="title">${esc(title)}</div>
+      <div class="title">${esc(title)}${priceOf(cur) ? ` · <b>${money(priceOf(cur))}</b>` : ''}</div>
       <img alt="Label preview" style="width:100%;max-width:340px;border:2px solid #fff;border-radius:6px;background:#fff;margin:8px auto;display:block" src="${URL.createObjectURL(blob)}">
       <button id="lblbt" style="width:100%;max-width:420px;min-height:56px;font-weight:900;font-size:1.05rem;background:#fff;color:#1e7d46;border:3px solid #fff;border-radius:12px">🖨️ Print on the garage printer</button>
       <div class="hint" id="lblhint" style="color:#e9fff1">${note || ''}</div>
@@ -722,6 +732,23 @@ async function labelFlow(title, box){
   };
   show();
   if (btOk()) direct(false); else hint('This browser can\'t reach the printer directly - use Backup: Share → Jadens app.');
+}
+// 2026-12-20: books sorted before prices were remembered get theirs looked up once (label_add with no title = read only).
+let pricesBusy = false;
+async function fillPrices(){
+  if (pricesBusy) return; const need = recent.filter((r) => r.bin === 'LIST' && r.id && r.pd && !rPrice(r) && !r.pchk).slice(0, 10); if (!need.length) return;
+  pricesBusy = true; let changed = false;
+  for (const r of need) {
+    try {
+      const q = await fetch(DAPI, { method: 'POST', headers: { 'content-type': 'application/json', 'x-station-pass': ls.get(PASS_KEY) || '' },
+        body: JSON.stringify({ q: "select pipeline.label_add('', 0, " + sqlq(WHO || 'sorter') + ', ' + Number(r.id) + ') as r' }) });
+      const j = await q.json().catch(() => null); const res = j && j.ok && j.rows && j.rows[0] ? j.rows[0].r : null;
+      r.pchk = true; if (res && res.ok && Number(res.list_price) > 0) { r.price = Number(res.list_price); changed = true; }
+    } catch(e){}
+  }
+  ls.set(RECENT_KEY, JSON.stringify(recent)); pricesBusy = false;
+  if (changed) { const rows = document.querySelectorAll('.recent .rrow');
+    recent.slice(0, 10).forEach((r, i) => { const t = rows[i] && rows[i].querySelector('.t'); if (t && r.price && !t.querySelector('.pr')) { const pd = t.querySelector('.pd'); const h = `<b class="pr" style="color:#1e7d46">${money(r.price)}</b> · `; if (pd) pd.insertAdjacentHTML('afterend', ' · ' + h.replace(/ · $/, '')); else t.insertAdjacentHTML('afterbegin', h); } }); }
 }
 function alert0(msg){ const h = document.querySelector('.res.LIST .hint'); if (!h) { alert('Could not get a number: ' + (msg || 'no answer') + ' - try again.'); return; } if (h) { h.style.color = '#fff3b0'; h.textContent = '⚠️ Could not get a number: ' + (msg || 'no answer') + ' - try again, or use a roll sticker.'; } }
 
