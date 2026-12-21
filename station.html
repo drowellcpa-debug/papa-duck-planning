@@ -585,7 +585,8 @@ html.pdc .poolbox, html.pdc .pdconfirmbox { min-width:0 !important; }
 </head>
 <body>
 <div id="gwbar" style="display:none;position:sticky;top:0;z-index:999;background:#c0392b;color:#fff;padding:10px 14px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.3)"></div>
-<h1>🦆 Papa Duck Book Station v82 ⚡ Direct</h1>
+<h1>🦆 Papa Duck Book Station v83 ⚡ Direct</h1>
+<!-- v83 (2026-12-20): 📕 binding buttons are a 2x2 grid (Spiral ran off the phone screen) + new Loose Leaf answer. Papa Duck: "I need to add a loos leaf". -->
 <!-- v82 (2026-12-16): sticker numbers 6000+ are books (single pool). Only 5000-5999 is CD / record. Papa Duck: "yes fix it". -->
 <!-- v81 (2026-12-16): 📕 Hardcover / Softcover / Spiral must be answered (books) before Upload + Send; it overrides the photo reader. -->
 <!-- v80 (2026-12-16): 🏷️ Reprint a label with a corrected title (starts with the scanned title). -->
@@ -788,10 +789,11 @@ html.pdc .poolbox, html.pdc .pdconfirmbox { min-width:0 !important; }
            (after Rome of the Caesars PD-3647 went out listed Hardcover but was a softcover with flaps). Required for books before Upload + Send. -->
       <div id="bindq" style="border:2px solid #e0b84a;background:#fff8e1;border-radius:8px;padding:5px 7px;margin-bottom:3px">
         <div style="font-weight:800;color:#8a5a00;font-size:.95em">📕 Hardcover or softcover? <span style="font-weight:400">(check it in your hand)</span></div>
-        <div style="display:flex;gap:6px;margin-top:4px">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:4px">
           <button type="button" id="bindhc" style="flex:1;min-height:36px;padding:3px 6px;margin:0;font-weight:800;border:2px solid #9aa7b4;border-radius:8px;background:#fff;color:#1b1b1b">Hardcover</button>
           <button type="button" id="bindsc" style="flex:1;min-height:36px;padding:3px 6px;margin:0;font-weight:800;border:2px solid #9aa7b4;border-radius:8px;background:#fff;color:#1b1b1b">Softcover</button>
           <button type="button" id="bindsp" style="flex:1;min-height:36px;padding:3px 6px;margin:0;font-weight:800;border:2px solid #9aa7b4;border-radius:8px;background:#fff;color:#1b1b1b">Spiral</button>
+          <button type="button" id="bindll" style="flex:1;min-height:36px;padding:3px 6px;margin:0;font-weight:800;border:2px solid #9aa7b4;border-radius:8px;background:#fff;color:#1b1b1b">Loose Leaf</button>
         </div>
         <div id="bindqnote" style="font-size:.85em;color:#8a5a00;margin-top:3px">Stiff boards = Hardcover. Bendable cover (even with flaps or a plastic wrap) = Softcover.</div>
       </div>
@@ -3011,7 +3013,7 @@ function bindPaint(){
   const box = $('bindq'); if (!box) return;
   box.style.display = bindNeeded() ? 'block' : 'none';
   const st = (b, on) => { b.style.background = on ? '#2e7d32' : '#fff'; b.style.color = on ? '#fff' : '#1b1b1b'; b.style.borderColor = on ? '#2e7d32' : '#9aa7b4'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); };
-  st($('bindhc'), bindAns === 'Hardcover'); st($('bindsc'), bindAns === 'Paperback'); st($('bindsp'), bindAns === 'Spiral');
+  st($('bindhc'), bindAns === 'Hardcover'); st($('bindsc'), bindAns === 'Paperback'); st($('bindsp'), bindAns === 'Spiral'); st($('bindll'), bindAns === 'Loose Leaf');
   box.style.borderColor = bindAns ? '#9cc6a0' : '#e0b84a'; box.style.background = bindAns ? '#eef7ef' : '#fff8e1';
   $('bindqnote').textContent = bindAns ? '✓ ' + (bindAns === 'Paperback' ? 'Softcover' : bindAns) + ' — the listing will say exactly this.' : 'Stiff boards = Hardcover. Bendable cover (even with flaps or a plastic wrap) = Softcover.';
 }
@@ -3019,6 +3021,7 @@ function bindSet(v){ bindAns = v; bindPaint(); refreshUploadGate(); }
 $('bindhc').addEventListener('click', () => bindSet('Hardcover'));
 $('bindsc').addEventListener('click', () => bindSet('Paperback'));
 $('bindsp').addEventListener('click', () => bindSet('Spiral'));
+$('bindll').addEventListener('click', () => bindSet('Loose Leaf'));   // v83
 ['cdtoggle','gametoggle'].forEach(id => { const el = $(id); if (el) el.addEventListener('change', () => { bindPaint(); refreshUploadGate(); }); });
 bindPaint();
 $('newbookbtn-hdr').addEventListener('click', () => $('newbookbtn').click());
