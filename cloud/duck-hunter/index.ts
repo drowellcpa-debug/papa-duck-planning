@@ -1,3 +1,4 @@
+// v28 (2026-12-21): series tags in (...) ignored in title matching; Keepa's edition field used when the title has none.
 // v27 (2026-12-21): a photo ISBN must match the cover title (stray barcode from another book). Also hunter_max_cost 0 = no limit.
 // v26 (2026-12-20): edition check fixed - see edNums. Papa Duck PD-0494/0495: a 5th + 7th ed Lange set was bought as the 13th ed ($53 target, worth ~$10).
 // v23 (2026-12-15): sweep_config / sweep_seen / sweep_log + sweep checks post Launch Pad finds (Rule DD).
@@ -279,8 +280,19 @@ async function watchHolds(sql: any, key: string, buyId: number | null) {
 
 // ---------- v7 identification helpers ----------
 const STOPW = new Set(["the","and","for","with","from","into","your","this","that","edition","book","books","volume","vol","text","textbook","student","series","guide","an","a","of","to","in","on","by","ed","new"]);
-const wordsOf = (t: string) => (String(t || "").toLowerCase().replace(/['’]/g, "").match(/[a-z0-9]{3,}/g) || []).filter((w) => !STOPW.has(w) && !/^\d+(st|nd|rd|th)$/.test(w)).map((w) => w.replace(/(ies|es|s)$/, ""));
-function titleMatch(a: string, b: string) {
+const wordsOf = (t: string) => (String(t || "").toLowerCase().replace(/['’]/g, "").match(/[a-z0-9]{3,}/g) || []).filter((w) => !STOPW.has(w) && !/^\d+(st|nd|rd|th|e)$/.test(w)).map((w) => w.replace(/(ies|es|s)$/, ""));
+// v28 (2026-12-21, Larson Calculus 11e): Amazon's "(MindTap Course List)" series tag diluted the match, so the seller's correct ISBN was
+//   thrown out and the 12th edition ($230) was priced. Titles are also compared with the (...) parts removed.
+const noParen = (t: string) => String(t || "").replace(/\([^)]*\)/g, " ");
+function titleMatch(a: string, b: string): boolean {
+  if (titleMatch0(a, b)) return true;
+  const A = [...new Set(wordsOf(noParen(a)))], B = [...new Set(wordsOf(noParen(b)))];   // strict: most words of BOTH titles must agree
+  if (!A.length || !B.length) return false;
+  return A.filter((w) => B.includes(w)).length / Math.max(A.length, B.length) >= 0.6;
+}
+// Keepa's own "edition" field counts when the Amazon title prints no edition (the 12th ed Calculus title has none).
+function kTitle(p: any): string { const t = String(p?.title || ""), e = String(p?.edition || "").trim(); return e && !edNums(t).length ? `${t} (${/edition|\bed\b/i.test(e) ? e : e + " edition"})` : t; }
+function titleMatch0(a: string, b: string) {
   const A = [...new Set(wordsOf(a))], B = [...new Set(wordsOf(b))];
   if (!A.length || !B.length) return false;
   const hit = A.filter((w) => B.includes(w)).length;
@@ -331,7 +343,7 @@ async function candidates(key: string, prods: any[], cover: any) {
   return full.length ? full : c;
 }
 function bestProduct(prods: any[], cover: any) {
-  let c = prods.filter((p) => p?.title && isbnOf(p) && titleMatch(cover.title, p.title) && (!cover.edition || editionOk(cover.edition, p.title)));   // v26: wrong edition never wins
+  let c = prods.filter((p) => p?.title && isbnOf(p) && titleMatch(cover.title, p.title) && (!cover.edition || editionOk(cover.edition, kTitle(p))));   // v26: wrong edition never wins
   if (cover.author) c = c.filter((p) => authorHit(p, cover.author) !== false);      // a book by someone else can never win
   else if (new Set(c.map(peopleOf).filter(Boolean)).size > 1) return null;           // same title, different authors, no author to tell them apart
   const cw = [...new Set(wordsOf(cover.title))];
@@ -341,7 +353,7 @@ function bestProduct(prods: any[], cover: any) {
     let s = cw.filter((w) => pw.includes(w)).length;
     if (cw.length && cw.every((w) => pw.includes(w))) s += 4;                         // every word of the cover title is in it
     if (cover.author && authorHit(p, cover.author) === true) s += 2;
-    if (cover.edition) { if (edNums(cover.edition).length && edNums(p.title).length && editionOk(cover.edition, p.title)) s += 3; }
+    if (cover.edition) { if (edNums(cover.edition).length && edNums(kTitle(p)).length && editionOk(cover.edition, kTitle(p))) s += 3; }
     if (cover.format && p.binding && String(p.binding).toLowerCase().includes(String(cover.format).toLowerCase().slice(0, 4))) s += 1;
     if (s > bestScore) { bestScore = s; best = p; }
   }
@@ -497,13 +509,13 @@ Deno.serve(async (req) => {
         if (kpP?.title && !titleMatch(cover.title, kpP.title)) {
           photoNote = `A barcode in the photos (${photoIsbn}) is "${String(kpP.title).slice(0, 60)}" - not this book, ignored`;
           photoIsbn = "";
-        } else if (kpP?.title && editionOk(cover.edition || "", kpP.title)) kpFound = kpP;
+        } else if (kpP?.title && editionOk(cover.edition || "", kTitle(kpP))) kpFound = kpP;
       }
       if (photoIsbn) {
         isbn = photoIsbn; method = listIsbn && listIsbn !== photoIsbn ? "photo-isbn-over-seller" : "photo-isbn";
       } else if (listIsbn && key) {
         const kpL = await keepa(key, { code: listIsbn });
-        const ok = kpL?.title && titleMatch(cover.title, kpL.title) && editionOk(cover.edition, kpL.title);
+        const ok = kpL?.title && titleMatch(cover.title, kpL.title) && editionOk(cover.edition, kTitle(kpL));
         if (ok) { method = "seller-isbn-confirmed"; kpFound = kpL; }
         else { isbn = ""; idNote = kpL?.title ? `The seller's ISBN is "${String(kpL.title).slice(0, 70)}" - not this book` : "The seller's ISBN isn't on Amazon"; }
       }
