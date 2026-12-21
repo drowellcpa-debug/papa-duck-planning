@@ -1,0 +1,5 @@
+-- 2026-12-20 Papa Duck ("is this fixed for next time?"): Latin's Not So Tough CDs (PD-6060..6062) said "Level Four & Five" /
+-- "Levels 4 & 5" and the Level guard did not see a Level, so blast off stopped. pipeline.level_fix now treats plural "levels"
+-- as "level" and turns number words one..twelve after Level/Grade into digits before matching. Applied with a DO block
+-- (pg_get_functiondef + replace). Tested: "Levels Four & Five" -> Level 4, "Levels 4 & 5" -> Level 4, "Grade Three" -> Grade 3,
+-- no level -> none.
