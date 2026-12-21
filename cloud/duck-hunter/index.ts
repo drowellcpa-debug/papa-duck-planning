@@ -1,3 +1,4 @@
+// v27 (2026-12-21): a photo ISBN must match the cover title (stray barcode from another book). Also hunter_max_cost 0 = no limit.
 // v26 (2026-12-20): edition check fixed - see edNums. Papa Duck PD-0494/0495: a 5th + 7th ed Lange set was bought as the 13th ed ($53 target, worth ~$10).
 // v23 (2026-12-15): sweep_config / sweep_seen / sweep_log + sweep checks post Launch Pad finds (Rule DD).
 // v22b (2026-12-15): BUY must also cost <= hunter_max_cost ($15) all-in.
@@ -486,7 +487,18 @@ Deno.serve(async (req) => {
       return json({ ok: false, error: "The photos don't look like a book - use Fix it if it is one" });
     }
     if (cover?.title) {
-      const photoIsbn = validIsbn(cover.isbn_seen) && cover.isbn_clear !== false ? isbn10to13(cover.isbn_seen) : "";
+      let photoIsbn = validIsbn(cover.isbn_seen) && cover.isbn_clear !== false ? isbn10to13(cover.isbn_seen) : "";
+      // v27 (2026-12-21, Papa Duck PD Lilley "Pharmacology and the Nursing Process"): a barcode from ANOTHER book in the photo
+      //   (Rutherford's Vascular Surgery, $130) overrode the seller's correct ISBN -> fake $150 BUY. A photo ISBN is used only when its
+      //   Amazon title matches the cover; otherwise it is dropped and the seller's ISBN is checked the normal way.
+      let photoNote = "";
+      if (photoIsbn && key) {
+        const kpP = await keepa(key, { code: photoIsbn });
+        if (kpP?.title && !titleMatch(cover.title, kpP.title)) {
+          photoNote = `A barcode in the photos (${photoIsbn}) is "${String(kpP.title).slice(0, 60)}" - not this book, ignored`;
+          photoIsbn = "";
+        } else if (kpP?.title && editionOk(cover.edition || "", kpP.title)) kpFound = kpP;
+      }
       if (photoIsbn) {
         isbn = photoIsbn; method = listIsbn && listIsbn !== photoIsbn ? "photo-isbn-over-seller" : "photo-isbn";
       } else if (listIsbn && key) {
@@ -501,6 +513,7 @@ Deno.serve(async (req) => {
         if (pick) { isbn = isbn10to13(isbnOf(pick)); kpFound = pick; method = "cover-title"; }
       }
       if (!isbn) method = "title-only";
+      if (photoNote) idNote = photoNote + (idNote ? " · " + idNote : "");
     } else {
       method = listIsbn ? "seller-isbn-unchecked" : "title-only";
     }
