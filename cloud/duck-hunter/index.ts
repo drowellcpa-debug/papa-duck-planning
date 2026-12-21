@@ -1,3 +1,4 @@
+// v26 (2026-12-20): edition check fixed - see edNums. Papa Duck PD-0494/0495: a 5th + 7th ed Lange set was bought as the 13th ed ($53 target, worth ~$10).
 // v23 (2026-12-15): sweep_config / sweep_seen / sweep_log + sweep checks post Launch Pad finds (Rule DD).
 // v22b (2026-12-15): BUY must also cost <= hunter_max_cost ($15) all-in.
 // v25 (2026-12-17): custom college editions (ISBN 0-536 / 978-0-536, "Custom Edition", "Compiled by", "Taken from", or the cover reader sees one) are a hard PASS.
@@ -284,15 +285,19 @@ function titleMatch(a: string, b: string) {
   const hit = A.filter((w) => B.includes(w)).length;
   return hit >= 2 || hit / Math.min(A.length, B.length) >= 0.6;
 }
-const ORD: Record<string, number> = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10, eleventh: 11, twelfth: 12 };
-function edNum(t: string): number | null {
-  const s = String(t || "").toLowerCase();
-  const m = s.match(/(\d{1,2})(?:st|nd|rd|th)\s*(?:ed|edition)/) || s.match(/edition\s*(\d{1,2})\b/);
-  if (m) return Number(m[1]);
-  const w = s.match(/\b(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth)\s+edition/);
-  return w ? ORD[w[1]] : null;
+// v26 (2026-12-20): ordinals up to twentieth ("Thirteenth Edition" was read as no edition, so a 13th ed matched a 5th/7th ed set), every
+//   edition number on a cover counts (a 2-book set shows two), "13e" / "13 ed" forms, and a known mismatch is a hard NO, never a pick.
+const ORD: Record<string, number> = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10, eleventh: 11, twelfth: 12,
+  thirteenth: 13, fourteenth: 14, fifteenth: 15, sixteenth: 16, seventeenth: 17, eighteenth: 18, nineteenth: 19, twentieth: 20 };
+function edNums(t: string): number[] {
+  const s = String(t || "").toLowerCase(), out: number[] = [];
+  for (const m of s.matchAll(/\b(\d{1,2})(?:st|nd|rd|th)?\s*(?:ed\b|ed\.|edition|e\b)/g)) out.push(Number(m[1]));
+  for (const m of s.matchAll(/edition\s*(\d{1,2})\b/g)) out.push(Number(m[1]));
+  for (const m of s.matchAll(/\b(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|twentieth)\s+(?:ed\b|ed\.|edition)/g)) out.push(ORD[m[1]]);
+  return [...new Set(out.filter((n) => n > 0 && n < 60))];
 }
-function editionOk(coverEd: string, amzTitle: string) { const a = edNum(coverEd), b = edNum(amzTitle); return a == null || b == null || a === b; }
+function edNum(t: string): number | null { const a = edNums(t); return a.length ? a[0] : null; }
+function editionOk(coverEd: string, amzTitle: string) { const a = edNums(coverEd), b = edNums(amzTitle); return !a.length || !b.length || b.some((n) => a.includes(n)); }
 async function keepaSearch(key: string, term: string): Promise<any[]> {
   try {
     const r = await fetch(`https://api.keepa.com/search?key=${encodeURIComponent(key)}&domain=1&type=product&term=${encodeURIComponent(term)}&page=0&stats=365&history=1&days=1095`, { signal: AbortSignal.timeout(20000) });
@@ -325,7 +330,7 @@ async function candidates(key: string, prods: any[], cover: any) {
   return full.length ? full : c;
 }
 function bestProduct(prods: any[], cover: any) {
-  let c = prods.filter((p) => p?.title && isbnOf(p) && titleMatch(cover.title, p.title));
+  let c = prods.filter((p) => p?.title && isbnOf(p) && titleMatch(cover.title, p.title) && (!cover.edition || editionOk(cover.edition, p.title)));   // v26: wrong edition never wins
   if (cover.author) c = c.filter((p) => authorHit(p, cover.author) !== false);      // a book by someone else can never win
   else if (new Set(c.map(peopleOf).filter(Boolean)).size > 1) return null;           // same title, different authors, no author to tell them apart
   const cw = [...new Set(wordsOf(cover.title))];
@@ -335,7 +340,7 @@ function bestProduct(prods: any[], cover: any) {
     let s = cw.filter((w) => pw.includes(w)).length;
     if (cw.length && cw.every((w) => pw.includes(w))) s += 4;                         // every word of the cover title is in it
     if (cover.author && authorHit(p, cover.author) === true) s += 2;
-    if (cover.edition) { if (edNum(cover.edition) != null && edNum(cover.edition) === edNum(p.title)) s += 3; else if (!editionOk(cover.edition, p.title)) s -= 5; }
+    if (cover.edition) { if (edNums(cover.edition).length && edNums(p.title).length && editionOk(cover.edition, p.title)) s += 3; }
     if (cover.format && p.binding && String(p.binding).toLowerCase().includes(String(cover.format).toLowerCase().slice(0, 4))) s += 1;
     if (s > bestScore) { bestScore = s; best = p; }
   }
