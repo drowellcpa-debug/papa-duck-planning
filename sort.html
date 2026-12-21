@@ -90,7 +90,8 @@ function recentHtml(){
   if (!recent.length) return '';
   return `<div class="recent"><h2>Last books sorted</h2>` + recent.slice(0, 10).map((r, i) => `<div class="rrow"><span class="dot">${DOT[r.bin] || '•'}</span>
     <span class="t">${r.pd ? `<span class="pd">${esc(r.pd)}</span> · ` : ''}${r.box ? `<b>${esc(binLabel(r.box))}</b> · ` : ''}${esc(r.title || '(no title)')}</span>
-    ${r.bin === 'LIST' && r.id ? `<button data-fix="${i}">✏️ ${r.pd ? 'Fix sticker' : 'Add sticker'}</button>` : ''}</div>`).join('') + `</div>`;
+    ${r.bin === 'LIST' && r.pd ? `<button data-rp="${i}" aria-label="Reprint ${esc(r.pd)} label">🖨️ Reprint</button>` : ''}
+    ${r.bin === 'LIST' && r.id ? `<button data-fix="${i}">✏️ ${r.pd ? 'Fix' : 'Add sticker'}</button>` : ''}</div>`).join('') + `</div>`;
 }
 try { tally = JSON.parse(ls.get(TALLY_KEY) || '{}'); if (tally.day !== new Date().toDateString()) tally = { day: new Date().toDateString() }; } catch(e){ tally = { day: new Date().toDateString() }; }
 
@@ -259,6 +260,29 @@ function home(note){
   if ($('movemode')) $('movemode').onclick = () => moveMode();
   wireBin(); if (binN == null) loadBin();
   document.querySelectorAll('[data-fix]').forEach((b) => b.onclick = () => { const r = recent[Number(b.dataset.fix)]; cur = { pile_id: r.id }; showList(r.title, '', r.pd, r.box); });
+  // 2026-12-20 Papa Duck: "On scanning app need to reprint" / "Also fix a title if wrong" - 🖨️ Reprint on a sorted book: the title
+  //   box comes up first (fix it if the scanner got it wrong - label_add saves it on the scan record), then the SAME PD number prints again.
+  document.querySelectorAll('[data-rp]').forEach((b) => b.onclick = async () => {
+    const r = recent[Number(b.dataset.rp)]; if (!r || !r.pd) return;
+    const nt = prompt('Reprint ' + r.pd + ' - fix the title if it is wrong, then OK:', r.title || '');
+    if (nt == null) return;
+    const title = nt.trim() || r.title || '';
+    const was = b.textContent; b.disabled = true; b.textContent = '⏳';
+    try {
+      if (r.id && title !== (r.title || '')) {
+        const q = await fetch(DAPI, { method: 'POST', headers: { 'content-type': 'application/json', 'x-station-pass': ls.get(PASS_KEY) || '' },
+          body: JSON.stringify({ q: 'select pipeline.label_add(' + sqlq(title) + ', ' + (Number(r.box) > 0 ? Number(r.box) : 0) + ', ' + sqlq(WHO || 'sorter') + ', ' + Number(r.id) + ') as r' }) });
+        const j = await q.json().catch(() => null); const res = j && j.ok && j.rows && j.rows[0] ? j.rows[0].r : null;
+        if (!res || !res.ok || res.pd !== String(r.pd).toUpperCase()) throw new Error('Title not saved' + (res && res.error ? ': ' + res.error : '') + ' - nothing printed');
+        r.title = title; ls.set(RECENT_KEY, JSON.stringify(recent));
+        const row = b.closest('.rrow'); const t = row && row.querySelector('.t');
+        if (t) t.innerHTML = `<span class="pd">${esc(r.pd)}</span> · ${r.box ? `<b>${esc(binLabel(r.box))}</b> · ` : ''}${esc(title)}`;
+      }
+      if (btOk() && await btPrint(r.pd, title, r.box || null, true)) { b.textContent = '✅ Printed'; setTimeout(() => { b.textContent = was; b.disabled = false; }, 2500); return; }
+      await sharePng(await labelPng(r.pd, title, r.box || null), r.pd);
+    } catch(e){ if (!(e && (e.name === 'NotFoundError' || e.name === 'AbortError'))) alert('Reprint ' + r.pd + ': ' + (e.message || e) + '\n\nBackup: the Share → Jadens way still works.'); }
+    b.textContent = was; b.disabled = false;
+  });
   const inp = $('isbn'); inp.focus();
   inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); const v = inp.value.replace(/[^0-9Xx]/g, '').toUpperCase();
     const ok = (d) => { if (d.length === 10) { let t = 0; for (let i = 0; i < 10; i++) t += (d[i] === 'X' ? 10 : +d[i]) * (10 - i); return t % 11 === 0; }
