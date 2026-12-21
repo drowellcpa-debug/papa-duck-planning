@@ -1,3 +1,4 @@
+// v29 (2026-12-21): a BUY on a book guessed from the cover becomes MAYBE (check the edition / ask Claude).
 // v28 (2026-12-21): series tags in (...) ignored in title matching; Keepa's edition field used when the title has none.
 // v27 (2026-12-21): a photo ISBN must match the cover title (stray barcode from another book). Also hunter_max_cost 0 = no limit.
 // v26 (2026-12-20): edition check fixed - see edNums. Papa Duck PD-0494/0495: a 5th + 7th ed Lange set was bought as the 13th ed ($53 target, worth ~$10).
@@ -689,6 +690,11 @@ Deno.serve(async (req) => {
       const [se] = await sql`select value from pipeline.config where key = 'vinted_ship_est'`;
       const allIn = r2(cost + (ship > 0 ? 0 : Number(se?.value) || 5));
       if (allIn > maxCost) { verdict = "PASS"; why = `Costs about $${allIn.toFixed(2)} with shipping - over your $${maxCost} limit` + (ship > 0 ? "" : " (shipping estimated)") + " · " + why; }
+    }
+    // v29 (2026-12-21, Papa Duck "yes or asks claude"): when the book was GUESSED from the cover (the seller's ISBN didn't match, or no ISBN),
+    //   a BUY becomes MAYBE - check the edition, or send it to Claude. A guess can never show as a big green BUY again (Calculus 12th ed, $214).
+    if (verdict === "BUY" && (method === "cover-title" || method === "title-only")) {
+      verdict = "MAYBE"; why = "Guessed from the cover - check the edition matches, or ask Claude before buying · " + why;
     }
     const out = { ok: true, ...base, verdict, why, cost, min_profit: minP, max_offer: realMax ?? maxOffer,   // v24: min_profit feeds the gauge's "your $X goal"
       best: best ? { store: best.store, profit: best.profit, sells: best.sells } : null, stores, hard, plan };
