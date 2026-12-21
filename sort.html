@@ -46,9 +46,10 @@ button{font:inherit;font-weight:800;border:0;border-radius:12px;padding:14px 18p
 .legend{display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:.85rem}
 .recent{background:var(--card);border-radius:14px;padding:10px 12px;margin-top:6px}
 .recent h2{font-size:.95rem;margin:2px 0 6px}
-.rrow{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:.9rem}
+.rrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px 0;border-top:1px solid var(--line);font-size:.9rem}
 .rrow .dot{font-size:1.1rem}
-.rrow .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rrow .t{flex:1 1 calc(100% - 32px);min-width:0;white-space:normal;overflow-wrap:anywhere}   /* 2026-12-20 Papa Duck "Need to see title" - full title, buttons on the line below */
+.rrow button:first-of-type{margin-left:28px}
 .rrow .pd{font-weight:800}
 .rrow button{min-height:40px;padding:6px 10px;background:#fff;border:2px solid var(--line);font-size:.85rem}
 .legend span{border-radius:8px;color:#fff;padding:6px 8px;font-weight:700}
