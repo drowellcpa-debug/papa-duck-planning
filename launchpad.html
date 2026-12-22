@@ -233,13 +233,13 @@ let keepArm = null;
 let fship = null, lilyForm = null, lilyArm = null, lilyBusy = false;
 let weekOpen = {}, histAllOpen = false; // 2026-11-03 Papa Duck: "I want to not see the ducks dancing unless I open up the box"
 let alertOpen = (() => { try { return JSON.parse(localStorage.getItem("lp_alert_open") || "{}"); } catch (e) { return {}; } })();
-let giveUndo = null;
 let alerts = [], alertArm = null, toShip = [], shipArm = null, week = null, weekTab = "", weekArm = null, weekArmT = null, weekPrintArm = null, boxHistOpen = false, showIsbn = "", bbListOpen = false;
 const chatTurns = [];
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const money = (v) => "$" + Number(v || 0).toFixed(2);
 const lit = (s) => "'" + String(s).replace(/'/g, "''") + "'";
+let giveUndo = null;
 
 function parse(res) {
   let p = res && res.payload;
