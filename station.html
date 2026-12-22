@@ -585,7 +585,8 @@ html.pdc .poolbox, html.pdc .pdconfirmbox { min-width:0 !important; }
 </head>
 <body>
 <div id="gwbar" style="display:none;position:sticky;top:0;z-index:999;background:#c0392b;color:#fff;padding:10px 14px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.3)"></div>
-<h1>🦆 Papa Duck Book Station v84 ⚡ Direct</h1>
+<h1>🦆 Papa Duck Book Station v85 ⚡ Direct</h1>
+<!-- v85 (2026-12-21): the reader picks the ISBN for THIS copy (back barcode first, else the one for its format). -->
 <!-- v84 (2026-12-21): "No sticker? Next number" reads the title off the cover photo - no typing. -->
 <!-- v83 (2026-12-20): 📕 binding buttons are a 2x2 grid (Spiral ran off the phone screen) + new Loose Leaf answer. Papa Duck: "I need to add a loos leaf". -->
 <!-- v82 (2026-12-16): sticker numbers 6000+ are books (single pool). Only 5000-5999 is CD / record. Papa Duck: "yes fix it". -->
@@ -1277,6 +1278,8 @@ let extraFiles = [];
 const ID_PROMPT = `You are identifying a used book from photos for an eBay listing. The first photo is the front cover; the rest may be back cover, copyright page, table of contents, or interior pages.
 
 Read every photo carefully (especially the copyright page for publisher, year, ISBN).
+
+ISBN, PICK THE ONE FOR THIS COPY (v85, 2026-12-21): copyright pages often print SEVERAL ISBNs (hardback/cloth, paperback/pbk, ebook, international). Give the single ISBN that belongs to THIS physical copy: the barcode on the back cover is always this copy's ISBN, so use it when readable; otherwise the copyright-page ISBN labelled with this copy's format (paperback -> the pbk one, hardcover -> the hardback/cloth one). Never an ebook ISBN, and never two ISBNs in the isbn field.
 
 IMPORTANT — LIBRARY CHECK, EVERY BOOK: actively hunt for ex-library / library-discard markings in every photo: spine call-number labels, library name stamps (on edges, title page, or inside covers), card pockets, date-due slips, barcode stickers, "DISCARD" or "WITHDRAWN" stamps, Mylar/plastic library jacket wrap. Always fill in the ex_library field below — say Yes with the specific markings you can see, No if you looked and found none, or Unsure if the photos don't show enough to tell.
 

@@ -22,6 +22,9 @@
 //   - a number that belonged to an earlier book (Airtable, sold, deleted, FBA - the master list pipeline.pd_registry) can only come
 //     back for that same book. Numbers reserved by a printed label or a scan sticker (prescan / label) are this book's own.
 //   The database also refuses a second draft on a number (unique index drafts_pd_one_book).
+// v14 (2026-12-21, Papa Duck "did we fix it reading the wrong edition now?" / "yes, please"): the reader picks the ISBN for THIS copy -
+//   back-cover barcode first, else the copyright-page ISBN for this format (Beyond Good and Evil PD-7070 got the hardback ISBN on a
+//   paperback; Saxon 7/6 PD-7073 got two ISBNs in one field). Unbought-edition Vinted books also link by title now (drafts_hold_match).
 // Auth: body.token (or x-station-token) must match pipeline.config.station_token. Called from a file:// page, so CORS is open.
 import postgres from "npm:postgres@3.4.4";
 
@@ -70,6 +73,8 @@ const hasTitle = (x: any) => !!(x && typeof x === "object" && String(x.title || 
 const ID_PROMPT = `You are identifying a used book (or a set of books) from photos for Papa Duck Homeschool, a used-book seller listing on eBay and AbeBooks. The photos are in listing order; photo 1 is the front cover.
 
 Read every photo carefully, especially the copyright page for publisher, year, edition/printing and ISBN. Never invent a detail you cannot read: leave it blank and put it in "uncertainties".
+
+ISBN, PICK THE ONE FOR THIS COPY: copyright pages often print SEVERAL ISBNs (hardback/cloth, paperback/pbk, ebook, international). Give the single ISBN that belongs to THIS physical copy: the barcode on the back cover is always this copy's ISBN, so use it when it is readable; otherwise take the copyright-page ISBN labelled with this copy's format (a paperback gets the one marked paperback/pbk, a hardcover the one marked hardback/hb/cloth). Never give an ebook ISBN, and never list two ISBNs in the isbn field - a second book's ISBN belongs in set_books.
 
 LIBRARY CHECK, EVERY BOOK: hunt for ex-library marks — spine call-number labels, library stamps (edges, title page, inside covers), card pockets, date-due slips, barcode stickers, DISCARD/WITHDRAWN stamps, Mylar jacket wrap.
 
