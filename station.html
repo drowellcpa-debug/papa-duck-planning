@@ -585,7 +585,8 @@ html.pdc .poolbox, html.pdc .pdconfirmbox { min-width:0 !important; }
 </head>
 <body>
 <div id="gwbar" style="display:none;position:sticky;top:0;z-index:999;background:#c0392b;color:#fff;padding:10px 14px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.3)"></div>
-<h1>🦆 Papa Duck Book Station v83 ⚡ Direct</h1>
+<h1>🦆 Papa Duck Book Station v84 ⚡ Direct</h1>
+<!-- v84 (2026-12-21): "No sticker? Next number" reads the title off the cover photo - no typing. -->
 <!-- v83 (2026-12-20): 📕 binding buttons are a 2x2 grid (Spiral ran off the phone screen) + new Loose Leaf answer. Papa Duck: "I need to add a loos leaf". -->
 <!-- v82 (2026-12-16): sticker numbers 6000+ are books (single pool). Only 5000-5999 is CD / record. Papa Duck: "yes fix it". -->
 <!-- v81 (2026-12-16): 📕 Hardcover / Softcover / Spiral must be answered (books) before Upload + Send; it overrides the photo reader. -->
@@ -2866,7 +2867,20 @@ $('pdnextprint').addEventListener('click', async () => {
   const btn = $('pdnextprint'), note = $('pdnextnote');
   if (stickerDigits()) { note.innerHTML = '<span class="err">There is already a number in the sticker box (' + lblEsc(stickerDigits()) + '). Clear it first if you want a new one.</span>'; return; }
   let t = (lblPick && lblPick.title) || ($('lbltitle').value || '').trim();
-  if (!t) { t = (window.prompt('Book title for the label?') || '').trim(); }
+  // v84 (2026-12-21) Papa Duck: "it should be able to fill in the book title from the cover picture, I dont want to type anything":
+  //   with a cover photo loaded, the title is read off the photo (cloud vision) - the typing box is only a last resort.
+  if (!t && typeof coverFile !== 'undefined' && coverFile) {
+    btn.disabled = true; note.textContent = '📷 Reading the title off the cover photo…';
+    try {
+      const imgs = [{ data: await fileToSmallBase64(coverFile, 1400), mt: 'image/jpeg' }];
+      const r0 = await fetch('https://gdwxwiwckxthwcsrgywh.supabase.co/functions/v1/duck-hunter', { method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-station-pass': getPass() }, body: JSON.stringify({ action: 'cover_title', images: imgs }) });
+      const j0 = await r0.json().catch(() => null);
+      if (j0 && j0.ok && j0.title) t = String(j0.title).trim();
+    } catch(e){}
+    btn.disabled = false;
+  }
+  if (!t) { t = (window.prompt('Could not read the cover - book title for the label?') || '').trim(); }
   if (!t) { note.innerHTML = '<span class="err">Need the book title for the label.</span>'; return; }
   const bin = Number(qcBookBin || (qcBin && qcBin.bin)) || 0;
   const pid = (lblPick && lblPick.id && lblPick.title === t) ? Number(lblPick.id) : null;

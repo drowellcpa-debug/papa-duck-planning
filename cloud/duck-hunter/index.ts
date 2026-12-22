@@ -1,3 +1,4 @@
+// v30 (2026-12-21): action cover_title - reads the title off a cover photo for the Book Station's label button.
 // v29 (2026-12-21): a BUY on a book guessed from the cover becomes MAYBE (check the edition / ask Claude).
 // v28 (2026-12-21): series tags in (...) ignored in title matching; Keepa's edition field used when the title has none.
 // v27 (2026-12-21): a photo ISBN must match the cover title (stray barcode from another book). Also hunter_max_cost 0 = no limit.
@@ -403,6 +404,18 @@ Deno.serve(async (req) => {
     const b = await req.json().catch(() => ({}));
     const action = String(b.action || "check");
     if (action === "ping") return json({ ok: true });
+    // v30 (2026-12-21, Papa Duck "it should be able to fill in the book title from the cover picture, I dont want to type anything"):
+    //   the Book Station's "No sticker? Next number" button sends the cover photo here and gets the title back. Read only - nothing saved.
+    if (action === "cover_title") {
+      const shots = (Array.isArray(b.images) ? b.images : []).filter((x: any) => x && typeof x.data === "string" && x.data.length > 3000 && x.data.length < 6_000_000).slice(0, 3)
+        .map((x: any) => ({ data: x.data, mt: /^image\/(jpeg|png|webp)$/.test(String(x.mt)) ? String(x.mt) : "image/jpeg" }));
+      if (!shots.length) return json({ ok: false, error: "no photo" });
+      const [vm] = await sql`select value from pipeline.config where key = 'hunter_vision_model'`;
+      const c = await readCover(String(vm?.value || "claude-sonnet-4-6"), shots, { title: "", author: "", desc: "", isbn: "" }).catch(() => null);
+      if (!c || !c.title) return json({ ok: false, error: "couldn't read a title" });
+      const t = [String(c.title).trim(), c.edition ? String(c.edition).trim() : ""].filter(Boolean).join(" - ");
+      return json({ ok: true, title: t.slice(0, 200), author: String(c.author || ""), isbn: String(c.isbn_seen || ""), is_book: c.is_book !== false });
+    }
     // ---------- v23 (2026-12-15, Papa Duck "dig deeper need a more automtiac way"): the add-on's own Vinted sweep (Rule DD) ----------
     //   sweep_config -> on/off, timing and his saved searches; sweep_seen {items:[{id,url,title,price}]} -> only the ones never seen;
     //   sweep_log {searches, listed, new_, checked, buys, note, favs:[{id,fav}]} -> one run row. The checks themselves are normal
