@@ -585,7 +585,8 @@ html.pdc .poolbox, html.pdc .pdconfirmbox { min-width:0 !important; }
 </head>
 <body>
 <div id="gwbar" style="display:none;position:sticky;top:0;z-index:999;background:#c0392b;color:#fff;padding:10px 14px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.3)"></div>
-<h1>🦆 Papa Duck Book Station v85 ⚡ Direct</h1>
+<h1>🦆 Papa Duck Book Station v86 ⚡ Direct</h1>
+<!-- v86 (2026-12-21): PD label barcode centered with blank space on both sides (PD labels only - FBA labels untouched). -->
 <!-- v85 (2026-12-21): the reader picks the ISBN for THIS copy (back barcode first, else the one for its format). -->
 <!-- v84 (2026-12-21): "No sticker? Next number" reads the title off the cover photo - no typing. -->
 <!-- v83 (2026-12-20): 📕 binding buttons are a 2x2 grid (Spiral ran off the phone screen) + new Loose Leaf answer. Papa Duck: "I need to add a loos leaf". -->
@@ -2835,7 +2836,8 @@ function printPdLabel(pd, title, bin, test){
     '@page{margin:0}html,body{margin:0;padding:0;width:100vw;height:100vh;overflow:hidden;background:#fff;color:#000}' +
     '.l{box-sizing:border-box;width:100vw;height:100vh;padding:2vh 3vw 3vh;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}' +
     '.n{font:900 ' + big + '/0.92 "Arial Black","Arial",sans-serif;text-align:center;letter-spacing:-.04em;-webkit-text-stroke:.012em #000}' +
-    '.m{display:flex;align-items:center;gap:2vw}.m svg{width:57vw;height:24vh;display:block}' +   // v77 2026-12-07 "move the bin number to the left a little" (barcode 63->57vw)
+    '.m{display:flex;align-items:center;justify-content:center;gap:3vw;padding:0 3vw}.m svg{width:52vw;height:24vh;display:block}' +   // v86 2026-12-21 "yes as long as it does not effect fba": barcode moved in from the left edge (blank margin for scanners)
+       // v77 2026-12-07 "move the bin number to the left a little" (barcode 63->57vw)
     '.b{font:900 min(13vh,6.5vw)/1 "Arial Black","Arial",sans-serif;white-space:nowrap}' +
     '.t{font:700 min(8.5vh,4.2vw)/1.1 Arial,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
     '</style></head><body><div class="l"><div class="n">' + lblEsc(digits) + '</div>' +
