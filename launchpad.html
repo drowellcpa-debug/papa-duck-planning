@@ -233,6 +233,7 @@ let keepArm = null;
 let fship = null, lilyForm = null, lilyArm = null, lilyBusy = false;
 let weekOpen = {}, histAllOpen = false; // 2026-11-03 Papa Duck: "I want to not see the ducks dancing unless I open up the box"
 let alertOpen = (() => { try { return JSON.parse(localStorage.getItem("lp_alert_open") || "{}"); } catch (e) { return {}; } })();
+let giveUndo = null;
 let alerts = [], alertArm = null, toShip = [], shipArm = null, week = null, weekTab = "", weekArm = null, weekArmT = null, weekPrintArm = null, boxHistOpen = false, showIsbn = "", bbListOpen = false;
 const chatTurns = [];
 const $ = (id) => document.getElementById(id);
@@ -1153,10 +1154,25 @@ function weekCard() {
   const boxes = w.boxes || [], don = w.donate || [];
   const bbs = w.buyback || [], vname = (v) => String(v || "").replace(/ - Sell Your Books$/, ""), bbKey = (g) => "bb:" + g.vendor + ":" + g.box;
   const bbTot = (g) => g.books.reduce((a, x) => a + Number(x.offer || 0) * Number(x.copies || 1), 0);
-  if (!weekTab || (weekTab !== "donate" && !boxes.some((b) => "box" + b.box === weekTab) && !bbs.some((g) => bbKey(g) === weekTab))) weekTab = boxes.length ? "box" + boxes[0].box : "donate";
+  const give = w.giveaway || [];
+  if (weekTab === "give" && !give.length) weekTab = "";
+  if (!weekTab || (weekTab !== "donate" && weekTab !== "give" && !boxes.some((b) => "box" + b.box === weekTab) && !bbs.some((g) => bbKey(g) === weekTab))) weekTab = boxes.length ? "box" + boxes[0].box : "donate";
   const tabs = `<div class="tabs" role="tablist">${boxes.map((b) => `<button role="tab" data-wtab="box${b.box}" aria-selected="${weekTab === "box" + b.box}">📦 Box #${esc(b.box)} · ${b.books.filter((x) => x.printed).length} of ${b.books.length} printed</button>`).join("")}
     <button role="tab" data-wtab="donate" aria-selected="${weekTab === "donate"}">🎁 Donate · ${don.filter((x) => x.cleared).length} of ${don.length} cleared</button>
-    ${bbs.map((g) => `<button role="tab" data-wtab="${esc(bbKey(g))}" aria-selected="${weekTab === bbKey(g)}">💵 ${esc(vname(g.vendor))} #${esc(g.box)} · ${money(bbTot(g))}</button>`).join("")}</div>`;
+    ${bbs.map((g) => `<button role="tab" data-wtab="${esc(bbKey(g))}" aria-selected="${weekTab === bbKey(g)}">💵 ${esc(vname(g.vendor))} #${esc(g.box)} · ${money(bbTot(g))}</button>`).join("")}
+    ${give.length ? `<button role="tab" data-wtab="give" aria-selected="${weekTab === "give"}">🗑️ Give away · ${give.length} to pull</button>` : ""}</div>`;
+  // 2026-12-22 Papa Duck: "can you put that on my duck launch area ... for me to pull" -> the items he chose to give away
+  //   (scanner 🗑️ Give away + the dishes/records/games lists). Tap ✓ Pulled when it's in the give-away box; it drops off this list.
+  if (weekTab === "give") return `<section class="card" aria-label="This week">
+    <h2>📦 This week</h2>${lilyPad()}${tabs}
+    <p class="muted" style="margin:0">${give.length} item${give.length === 1 ? "" : "s"} to pull for the give-away box${w.giveaway_pulled ? ` · ${w.giveaway_pulled} already pulled` : ""}. They come off every store by themselves. Tap ✓ Pulled when it's in the box.</p>
+    ${giveUndo ? `<div class="row"><button class="ghost" data-gvundo="${giveUndo.id}">↩️ Undo ${esc(giveUndo.pd)}</button></div>` : ""}
+    <div style="display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 12px;align-items:center;font-size:.95rem">
+      ${give.map((x) => `<span class="mono"><b>${esc(x.pd)}</b>${x.bin ? ` <b style="background:#fff3b0;border-radius:6px;padding:0 5px;font-size:.85em">📦 ${esc(binName(x.bin))}</b>` : ""}</span>
+        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.title || "")}${x.clear_state === "problem" ? " ⚠️" : x.cleared ? "" : ' <span class="muted" style="font-size:.8rem">⏳ coming off stores</span>'}</span>
+        <button data-gvpull="${x.id}" data-pd="${esc(x.pd)}" style="min-height:36px;padding:2px 12px">✓ Pulled</button>`).join("")}
+    </div>
+  </section>`;
   const bg = bbs.find((g) => bbKey(g) === weekTab);
   const isFba = weekTab.startsWith("box"), bx = isFba ? boxes.find((b) => "box" + b.box === weekTab) : null;
   const list = isFba ? (bx ? bx.books : []) : bg ? bg.books : don;
@@ -1616,6 +1632,10 @@ function wire() {
   const go2 = $("gapok"); if (go2) go2.onclick = () => { gapOk = true; render(); };
   document.querySelectorAll("[data-histall]").forEach((b) => b.onclick = () => { histAllOpen = !histAllOpen; render(); });
   document.querySelectorAll("[data-wopen]").forEach((b) => b.onclick = () => { weekOpen[b.dataset.wopen] = !weekOpen[b.dataset.wopen]; render(); });
+  document.querySelectorAll("[data-gvpull]").forEach((b) => b.onclick = async () => { b.disabled = true;
+    try { const r = await call(`select pipeline.giveaway_pulled(${Number(b.dataset.gvpull)}, false) as r`); if (r) week = r; giveUndo = { id: Number(b.dataset.gvpull), pd: b.dataset.pd }; render(); } catch (e) { showError(e); b.disabled = false; } });
+  document.querySelectorAll("[data-gvundo]").forEach((b) => b.onclick = async () => { b.disabled = true;
+    try { const r = await call(`select pipeline.giveaway_pulled(${Number(b.dataset.gvundo)}, true) as r`); if (r) week = r; giveUndo = null; render(); } catch (e) { showError(e); b.disabled = false; } });
   document.querySelectorAll("[data-wtab]").forEach((b) => b.onclick = () => { weekTab = b.dataset.wtab; weekArm = null; render();
     if (b.dataset.wscroll) { const s = document.querySelector('section[aria-label="This week"]'); if (s) s.scrollIntoView({ behavior: "smooth", block: "start" }); } });
   document.querySelectorAll("[data-wsq]").forEach((b) => b.onclick = () => weekTap(+b.dataset.wsq));
