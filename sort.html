@@ -238,6 +238,7 @@ function home(note){
     <p class="hint">No barcode? Tap 📷 and take a photo of the cover or the copyright page.</p>
     <button id="byhand" style="width:100%;margin:2px 0 6px;min-height:46px;background:#fff;color:#1e7d46;border:3px solid #1e7d46;font-weight:800">✍️ Add a book by hand (title + sticker)</button>
     <button id="movemode" style="width:100%;margin:0 0 6px;min-height:46px;background:#fff;color:#1f6fb8;border:3px solid #1f6fb8;font-weight:800">📦 Move books to their final bin (scan PD labels)</button>
+    <button id="givemode" style="width:100%;margin:0 0 6px;min-height:46px;background:#fff;color:#b3261e;border:3px solid #b3261e;font-weight:800">🗑️ Give away items (scan or type PD #)</button>
     <button id="lbltest" style="width:100%;margin:0 0 6px;min-height:40px;background:#fff;color:#555;border:2px dashed #999;font-weight:700">🖨️ Test label (XXXX) - uses no number</button>
     ${btSetHtml()}
     <div id="out">${note || `<div class="legend" style="margin-top:8px">
@@ -268,6 +269,7 @@ function home(note){
   }
   if ($('byhand')) $('byhand').onclick = () => byHand();
   if ($('movemode')) $('movemode').onclick = () => moveMode();
+  if ($('givemode')) $('givemode').onclick = () => giveMode();
   wireBin(); if (binN == null) loadBin();
   document.querySelectorAll('[data-fix]').forEach((b) => b.onclick = () => { const r = recent[Number(b.dataset.fix)]; cur = { pile_id: r.id }; showList(r.title, '', r.pd, r.box); });
   // 2026-12-20 Papa Duck: "On scanning app need to reprint" / "Also fix a title if wrong" - 🖨️ Reprint on a sorted book: the title
@@ -457,6 +459,52 @@ function moveMode(note){
       moveMode(`<div class="res LIST"><div class="bin">✅ ${esc(j.pd)}</div><div class="what">${j.moved ? 'Put it in' : 'Already in'}</div><div class="binbig">${binBig(j.bin)}</div>
         <div class="title">${esc(j.title || '')}</div><div class="what">${Number(j.n) || 0} of ${Number(j.cap) || 18} books in this bin</div></div>`);
     } catch(err){ moveMode(`<div class="res RETAKE"><div class="bin">⚠️ NOT MOVED</div><div class="what">${esc(err.message || err)}</div></div>`); }
+  };
+}
+// 2026-12-22 Papa Duck: "can you add a discard feature on my scanner?" / "I would scan or key in the pd # of the items getting rid of".
+//   🗑️ Give away: scan the PD label (or type the number) -> shows what it is -> tap Yes -> the cloud takes it off eBay, Etsy, AbeBooks and
+//   Amazon and marks it Donated in Airtable (shelf-clear, within a few minutes). Undo works until the cloud has taken it down.
+let gave = [];
+async function giveQ(q){
+  const r = await fetch(DAPI, { method: 'POST', headers: { 'content-type': 'application/json', 'x-station-pass': ls.get(PASS_KEY) || '' }, body: JSON.stringify({ q }) });
+  const j = await r.json().catch(() => null); const res = j && j.ok && j.rows && j.rows[0] ? j.rows[0].r : null;
+  if (!res) throw new Error((j && j.error) || ('The cloud answered ' + r.status)); return res;
+}
+function giveMode(note){
+  $('app').innerHTML = `<div class="res" style="background:#b3261e;color:#fff;margin-top:4px"><div class="bin">🗑️ GIVE AWAY</div>
+      <div class="what">Scan the PD sticker, or type the number</div></div>
+    <div class="scan" style="margin-top:12px"><input id="gvscan" autocomplete="off" placeholder="PD number (e.g. 6050)" aria-label="PD number to give away"></div>
+    <p class="hint">Each one is taken off eBay, Etsy, AbeBooks and Amazon and marked Donated. Sold items are stopped.</p>
+    <div id="gvout">${note || ''}</div>
+    ${gave.length ? `<div class="recent"><h2>Given away this time (${gave.length})</h2>` + gave.slice(0, 20).map((g, i) => `<div class="rrow"><span class="t"><span class="pd">${esc(g.pd)}</span> · ${esc(g.title || '')}</span>${g.undone ? '<b>↩️ undone</b>' : `<button data-gvundo="${i}">↩️ Undo</button>`}</div>`).join('') + `</div>` : ''}
+    <button id="gvdone" class="skip" style="margin-top:12px">⬅️ Done</button>`;
+  $('gvdone').onclick = () => home();
+  document.querySelectorAll('[data-gvundo]').forEach((b) => b.onclick = async () => { const g = gave[Number(b.dataset.gvundo)]; b.disabled = true;
+    try { const r = await giveQ('select pipeline.discard_undo(' + sqlq(g.pd) + ', ' + sqlq(WHO || 'sorter') + ') as r');
+      if (r.ok) { g.undone = true; giveMode(`<div class="res LIST"><div class="bin">↩️ ${esc(g.pd)} kept</div><div class="what">It stays listed.</div></div>`); }
+      else giveMode(`<div class="res RETAKE"><div class="bin">⚠️ ${esc(g.pd)}</div><div class="what">${esc(r.error || 'Could not undo')}</div></div>`);
+    } catch(e){ alert('Undo: ' + (e.message || e)); b.disabled = false; } });
+  const inp = $('gvscan'); inp.focus();
+  inp.onkeydown = async (e) => { if (e.key !== 'Enter') return; e.preventDefault();
+    const raw = inp.value.trim(); inp.value = ''; if (!raw) return;
+    $('gvout').innerHTML = `<div class="res ASK"><div class="bin">⏳ Looking it up…</div></div>`;
+    try {
+      const r = await giveQ('select pipeline.discard_pd(' + sqlq(raw) + ', ' + sqlq(WHO || 'sorter') + ', false) as r');
+      if (!r.ok) { $('gvout').innerHTML = `<div class="res RETAKE"><div class="bin">⚠️ ${esc(r.pd || raw)}</div><div class="what">${esc(r.error || 'Not found')}</div>${r.title ? `<div class="title">${esc(r.title)}</div>` : ''}</div>`; inp.focus(); return; }
+      if (r.already) { $('gvout').innerHTML = `<div class="res LIST"><div class="bin">✅ ${esc(r.pd)}</div><div class="what">Already being given away (${esc(r.state || '')})</div><div class="title">${esc(r.title || '')}</div></div>`; inp.focus(); return; }
+      $('gvout').innerHTML = `<div class="res ASK"><div class="bin">🗑️ ${esc(r.pd)}</div><div class="title">${esc(r.title || '')}</div>
+        <div class="what">${r.price ? 'Listed at $' + Number(r.price).toFixed(2) : ''}</div>
+        <div style="display:flex;gap:8px;justify-content:center;margin-top:10px;flex-wrap:wrap">
+          <button id="gvyes" style="background:#b3261e;color:#fff;font-weight:800">🗑️ Yes, give it away</button>
+          <button id="gvno" style="background:#fff;color:#333;font-weight:700">Cancel</button></div></div>`;
+      $('gvno').onclick = () => giveMode();
+      $('gvyes').onclick = async () => { $('gvyes').disabled = true;
+        try { const q = await giveQ('select pipeline.discard_pd(' + sqlq(r.pd) + ', ' + sqlq(WHO || 'sorter') + ', true) as r');
+          if (!q.ok) throw new Error(q.error || 'not queued');
+          gave = [{ pd: q.pd, title: q.title }].concat(gave.filter((g) => g.pd !== q.pd)).slice(0, 100);
+          giveMode(`<div class="res LIST"><div class="bin">✅ ${esc(q.pd)}</div><div class="what">Coming off every store - put it in the give-away box</div><div class="title">${esc(q.title || '')}</div></div>`);
+        } catch(err){ giveMode(`<div class="res RETAKE"><div class="bin">⚠️ NOT DONE</div><div class="what">${esc(err.message || err)}</div></div>`); } };
+    } catch(err){ $('gvout').innerHTML = `<div class="res RETAKE"><div class="bin">⚠️ Could not look it up</div><div class="what">${esc(err.message || err)}</div></div>`; }
   };
 }
 function byHand(err, t0, p0, busy){
