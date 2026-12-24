@@ -101,7 +101,9 @@ function recentHtml(){
   return `<div class="recent"><h2>Last books sorted</h2>` + recent.slice(0, 10).map((r, i) => `<div class="rrow"><span class="dot">${DOT[r.bin] || '•'}</span>
     <span class="t">${r.pd ? `<span class="pd">${esc(r.pd)}</span> · ` : ''}${rPrice(r) ? `<b class="pr" style="color:#1e7d46">${money(rPrice(r))}</b> · ` : ''}${r.box ? `<b>${esc(binLabel(r.box))}</b> · ` : ''}${esc(String(r.title || '(no title)').replace(/\s*·\s*\$[\d.,]+\s*$/, ''))}</span>
     ${r.bin === 'LIST' && r.pd ? `<button data-rp="${i}" aria-label="Reprint ${esc(r.pd)} label">🖨️ Reprint</button>` : ''}
-    ${r.bin === 'LIST' && r.id ? `<button data-fix="${i}">✏️ ${r.pd ? 'Fix' : 'Add sticker'}</button>` : ''}</div>`).join('') + `</div>`;
+    ${r.bin === 'LIST' && r.id ? `<button data-fix="${i}">✏️ ${r.pd ? 'Fix' : 'Add sticker'}</button>` : ''}
+    ${r.id && r.bin !== 'GOODWILL' ? `<button data-gw="${i}">⚪ Goodwill</button>` : ''}
+    ${r.id ? `<button data-rescan="${i}">🔁 Rescan</button>` : ''}</div>`).join('') + `</div>`;
 }
 try { tally = JSON.parse(ls.get(TALLY_KEY) || '{}'); if (tally.day !== new Date().toDateString()) tally = { day: new Date().toDateString() }; } catch(e){ tally = { day: new Date().toDateString() }; }
 
@@ -271,6 +273,24 @@ function home(note){
   if ($('movemode')) $('movemode').onclick = () => moveMode();
   if ($('givemode')) $('givemode').onclick = () => giveMode();
   wireBin(); if (binN == null) loadBin();
+  // 2026-12-23 Papa Duck (LIFEPAC Bible Diagnostic Test read as "The Holy Bible" $94.99): "Should be able to edit change to goodwill right on the line"
+  //   / "Nan ask it to rescan". Two taps each. ⚪ Goodwill moves the scan to the Goodwill pile (its sticker number stays retired).
+  //   🔁 Rescan erases the scan (only before it reaches Drafts) and opens the scanner again - the same sticker can go back on the same book.
+  const arm2 = (b, label, go) => { if (b.dataset.armed) { go(); return; } b.dataset.armed = '1'; const was = b.textContent; b.textContent = label;
+    setTimeout(() => { if (b.isConnected && b.dataset.armed) { delete b.dataset.armed; b.textContent = was; } }, 4000); };
+  document.querySelectorAll('[data-gw]').forEach((b) => b.onclick = () => arm2(b, 'Tap again: Goodwill', async () => {
+    const r = recent[Number(b.dataset.gw)]; if (!r || !r.id) return; b.disabled = true; b.textContent = '⏳';
+    try { await api('pile', { id: r.id, pile: 'GOODWILL' }); r.bin = 'GOODWILL'; ls.set(RECENT_KEY, JSON.stringify(recent));
+      home(`<div class="res GOODWILL"><div class="bin">⚪ GOODWILL</div><div class="what">${esc(r.pd ? r.pd + ' moved to Goodwill. That sticker number stays retired.' : 'Moved to Goodwill.')}</div><div class="title">${esc(r.title || '')}</div></div>`);
+    } catch(e){ alert('Goodwill: ' + (e.message || e)); b.disabled = false; b.textContent = '⚪ Goodwill'; } }));
+  document.querySelectorAll('[data-rescan]').forEach((b) => b.onclick = () => arm2(b, 'Tap again: rescan', async () => {
+    const r = recent[Number(b.dataset.rescan)]; if (!r || !r.id) return; b.disabled = true; b.textContent = '⏳';
+    try { const q = await api('undo', { id: r.id });
+      if (!q.removed) throw new Error('This one already went to Drafts - fix it there, or tell Claude');
+      recent = recent.filter((x) => x.id !== r.id); ls.set(RECENT_KEY, JSON.stringify(recent));
+      if (r.bin && tally[r.bin]) { tally[r.bin]--; ls.set(TALLY_KEY, JSON.stringify(tally)); }
+      home(`<div class="res ASK"><div class="bin">🔁 SCAN IT AGAIN</div><div class="what">${esc((r.pd ? r.pd + ' is free for this same book. ' : '') + 'Scan the barcode, or snap the cover / copyright page.')}</div><div class="title">${esc(r.title || '')}</div></div>`);
+    } catch(e){ alert('Rescan: ' + (e.message || e)); b.disabled = false; b.textContent = '🔁 Rescan'; } }));
   document.querySelectorAll('[data-fix]').forEach((b) => b.onclick = () => { const r = recent[Number(b.dataset.fix)]; cur = { pile_id: r.id }; showList(r.title, '', r.pd, r.box); });
   // 2026-12-20 Papa Duck: "On scanning app need to reprint" / "Also fix a title if wrong" - 🖨️ Reprint on a sorted book: the title
   //   box comes up first (fix it if the scanner got it wrong - label_add saves it on the scan record), then the SAME PD number prints again.
