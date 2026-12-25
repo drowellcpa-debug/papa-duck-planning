@@ -238,15 +238,17 @@ function home(note){
       <button class="go" id="isbngo" aria-label="Check this number" style="padding:0 14px">🔎</button>
       <button class="cam" id="cam" aria-label="Take a photo">📷</button></div>
     <p class="hint">No barcode? Tap 📷 and take a photo of the cover or the copyright page.</p>
+    <!-- 2026-12-24 Papa Duck: "If goodwill can that come up under the scan so I dont have to scroll down" - the answer sits right under the scan box -->
+    <div id="out">${note || `<div class="legend" style="margin-top:8px">
+      <span style="background:var(--list)">🟢 LIST box + sticker</span><span style="background:var(--vinted)">🟣 VINTED bag</span>
+      <span style="background:var(--sell)">🔵 SELL BACK box</span><span style="background:var(--goodwill)">⚪ GOODWILL box</span>
+      <span style="background:var(--toss)">🔴 SET ASIDE for Dad</span></div>`}</div>
     <button id="byhand" style="width:100%;margin:2px 0 6px;min-height:46px;background:#fff;color:#1e7d46;border:3px solid #1e7d46;font-weight:800">✍️ Add a book by hand (title + sticker)</button>
     <button id="movemode" style="width:100%;margin:0 0 6px;min-height:46px;background:#fff;color:#1f6fb8;border:3px solid #1f6fb8;font-weight:800">📦 Move books to their final bin (scan PD labels)</button>
     <button id="givemode" style="width:100%;margin:0 0 6px;min-height:46px;background:#fff;color:#b3261e;border:3px solid #b3261e;font-weight:800">🗑️ Give away items (scan or type PD #)</button>
     <button id="lbltest" style="width:100%;margin:0 0 6px;min-height:40px;background:#fff;color:#555;border:2px dashed #999;font-weight:700">🖨️ Test label (XXXX) - uses no number</button>
     ${btSetHtml()}
-    <div id="out">${note || `<div class="legend" style="margin-top:8px">
-      <span style="background:var(--list)">🟢 LIST box + sticker</span><span style="background:var(--vinted)">🟣 VINTED bag</span>
-      <span style="background:var(--sell)">🔵 SELL BACK box</span><span style="background:var(--goodwill)">⚪ GOODWILL box</span>
-      <span style="background:var(--toss)">🔴 SET ASIDE for Dad</span></div>`}</div>${recentHtml()}`;
+${recentHtml()}`;
   // 2026-11-14 Papa Duck: "I need cancel scan again" - undo the last result and scan it again
   if (note && last && last.pile_id && $('out')) {
     const u = document.createElement('button'); u.id = 'undoscan'; u.textContent = '↩️ Cancel this scan'; u.style.cssText = 'margin-top:10px;background:#fff;color:#333;border:2px solid #ccc';
