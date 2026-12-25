@@ -585,7 +585,8 @@ html.pdc .poolbox, html.pdc .pdconfirmbox { min-width:0 !important; }
 </head>
 <body>
 <div id="gwbar" style="display:none;position:sticky;top:0;z-index:999;background:#c0392b;color:#fff;padding:10px 14px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.3)"></div>
-<h1>🦆 Papa Duck Book Station v86 ⚡ Direct</h1>
+<h1>🦆 Papa Duck Book Station v87 ⚡ Direct</h1>
+<!-- v87 (2026-12-25): the CD / access code question sits under "Any writing inside?" + new 📒 Homeschool book size (3 lb, also asks the CD question). -->
 <!-- v86 (2026-12-21): PD label barcode centered with blank space on both sides (PD labels only - FBA labels untouched). -->
 <!-- v85 (2026-12-21): the reader picks the ISBN for THIS copy (back barcode first, else the one for its format). -->
 <!-- v84 (2026-12-21): "No sticker? Next number" reads the title off the cover photo - no typing. -->
@@ -814,6 +815,14 @@ html.pdc .poolbox, html.pdc .pdconfirmbox { min-width:0 !important; }
           </div>
         </div>
         <div id="inscqnote" style="font-size:.85em;color:#8a5a00;margin-top:3px">Check the inside covers, first blank page and title page — then answer. No photo needed.</div>
+      </div>
+      <!-- v87 (2026-12-25) Papa Duck: "add the No-Nothing included question up by any writing inside when it is a college book" -->
+      <div id="tbcdwrap" style="display:none;border:2px solid #e0b84a;background:#fff8e1;border-radius:8px;padding:5px 7px;margin-bottom:3px">
+        <div style="font-weight:800;color:#8a5a00;font-size:.95em">💿 CD, DVD or access code included?</div>
+        <div style="display:flex;gap:6px;margin-top:4px">
+          <button type="button" class="sizebtn" id="tbcdno" style="flex:1;min-width:0;min-height:36px;padding:3px 6px;margin:0;font-weight:800">❌ Nothing included</button>
+          <button type="button" class="sizebtn" id="tbcdyes" style="flex:1;min-width:0;min-height:36px;padding:3px 6px;margin:0;font-weight:800">✅ Yes, included</button>
+        </div>
       </div>
       <button id="uploadbtn-hdr" class="hdrupload" disabled>🚀 Upload + Send</button>
       <span class="uploadednote" id="uploadnote-hdr" style="display:none"></span>
@@ -1055,15 +1064,9 @@ html.pdc .poolbox, html.pdc .pdconfirmbox { min-width:0 !important; }
       <button type="button" class="sizebtn" id="szpb"  data-wt="1">📕 Paperback<small>~1 lb</small></button>
       <button type="button" class="sizebtn" id="szhc"  data-wt="2">📗 Hardcover novel<small>1.5–2 lb → 2 lb</small></button>
       <button type="button" class="sizebtn" id="sztb"  data-wt="5">📘 College textbook<small>3–5 lb → 5 lb</small></button>
+      <button type="button" class="sizebtn" id="szhs"  data-wt="3">📒 Homeschool book<small>~3 lb — change it below if heavier</small></button>
       <button type="button" class="sizebtn" id="szbig" data-wt="">📦 Larger than a college textbook<small>weigh it + measure the box</small></button>
       <button type="button" class="sizebtn" id="szmedia" data-wt="1" style="display:none">💿 CD / DVD / media<small>~1 lb — change it below if heavier</small></button>
-    </div>
-    <div id="tbcdwrap" style="display:none;margin:6px 0 4px;padding:8px 10px;border:2px solid #e0b84a;border-radius:8px;background:#fff8e1">
-      <div style="font-weight:700;margin-bottom:4px">💿 Is a CD, DVD or access code included with this textbook?</div>
-      <div class="sizebtns" style="margin:0">
-        <button type="button" class="sizebtn" id="tbcdno">❌ No — nothing included</button>
-        <button type="button" class="sizebtn" id="tbcdyes">✅ Yes — it's in the book</button>
-      </div>
     </div>
 
     <div class="row" style="margin-top:2px;gap:18px">
@@ -2562,10 +2565,12 @@ const SIZE_CLASSES = {
   szpb:  { name:'Paperback',                        wt:1  },
   szhc:  { name:'Hardcover novel',                   wt:2  },
   sztb:  { name:'College textbook',                 wt:5  },
+  szhs:  { name:'Homeschool book (textbook)',       wt:3  },   /* v87 2026-12-25 Papa Duck: "add a another selection for Homeschool book next to college textbook" - the word textbook keeps Vinted textbook pricing */
   szbig: { name:'Larger than a college textbook',   wt:null },
   szmedia: { name:'CD / DVD / media',               wt:1  }   /* 2026-11-15 Papa Duck: media should not need a book size to get its weight */
 };
-const BOOK_SIZES = ['szpb','szhc','sztb','szbig'];
+const BOOK_SIZES = ['szpb','szhc','sztb','szhs','szbig'];
+const CD_SIZES = ['sztb','szhs'];   /* v87: these sizes ask the CD / access code question */
 let sizeClass = null;
 let tbCD = '';   /* textbook CD / access code answer: 'yes' | 'no' | '' */
 function setTbCD(v){
@@ -2578,8 +2583,8 @@ $('tbcdyes').addEventListener('click', ()=> setTbCD('yes'));
 $('tbcdno').addEventListener('click', ()=> setTbCD('no'));
 function selectSize(id){
   sizeClass = id;
-  $('tbcdwrap').style.display = (id === 'sztb') ? 'block' : 'none';
-  if (id !== 'sztb') setTbCD('');
+  $('tbcdwrap').style.display = CD_SIZES.includes(id) ? 'block' : 'none';
+  if (!CD_SIZES.includes(id)) setTbCD('');
   Object.keys(SIZE_CLASSES).forEach(k => $(k).classList.toggle('on', k === id));
   const isBig = (id === 'szbig');
   $('wtwrap').style.display = 'flex';
@@ -2612,7 +2617,7 @@ function bigData(){
   return {
     cls: SIZE_CLASSES[sizeClass].name,
     big: sizeClass === 'szbig',
-    cd: sizeClass === 'sztb' ? tbCD : '',
+    cd: CD_SIZES.includes(sizeClass) ? tbCD : '',
     wt: n($('bigweight').value),
     l:  n($('biglen').value),
     w:  n($('bigwid').value),
@@ -3008,7 +3013,7 @@ function refreshUploadGate(){
   const big = bigData();
   const hasWeight = !!(big && big.wt);
   const dimsOk = !big || !big.big || (big.l && big.w && big.h);
-  const cdOk = !big || sizeClass !== 'sztb' || !!tbCD;
+  const cdOk = !big || !CD_SIZES.includes(sizeClass) || !!tbCD;
   updatePhotoNote();
   if (bookUploaded){ $('uploadbtn').disabled = true; syncTopButtons(); return; }
   const poolOk = (poolMismatch() !== 'singlehigh') || poolForced();   /* v51: batch on Qty 1-2 is allowed */
