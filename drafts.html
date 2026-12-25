@@ -244,6 +244,11 @@ body.nobar .wrap{padding-bottom:40px}
 .tally .tr.etsy b{color:#E0611C}
 .tally .tr.amz b{color:#B46A00}
 .tally #fblast{margin-top:4px;white-space:nowrap}
+/* 2026-12-25 Papa Duck: "the blast off area covers up the books" - a long Just In title stretched the box across the page. Keep it a narrow column. */
+.tally{width:124px;max-width:124px;box-sizing:border-box;max-height:calc(100vh - 24px);overflow-y:auto}
+.tally .justin,.tally .gwbtn,.tally .binbtn{min-width:0;max-width:100%;box-sizing:border-box}
+.tally .justin .ji-t,.tally .justin .ji-old{overflow-wrap:anywhere;word-break:break-word}
+.tally .justin .ji-pd{font-size:1.05rem;white-space:nowrap}
 .amzadd{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
 .amzadd .small{font-size:.82rem;color:var(--muted)}
 .amzadd .lbl{font-weight:700;font-size:.9rem}
@@ -293,6 +298,7 @@ body.nobar .wrap{padding-bottom:40px}
 @media (max-width:520px){.fcard{grid-template-columns:84px 1fr}.fcov{width:84px;height:112px}}
 @media (max-width: 1000px){
   .tally{top:auto;transform:none;bottom:calc(76px + env(safe-area-inset-bottom,0px));right:8px;padding:6px 9px;min-width:0;gap:2px}
+  .tally{width:auto;max-width:130px;max-height:calc(100vh - 100px)}
   .tally .th{display:none}
   .tally .tr{font-size:.75rem;gap:8px}
   .tally .tr b{font-size:.95rem}
