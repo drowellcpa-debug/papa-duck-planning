@@ -246,6 +246,7 @@ function home(note){
     <button id="byhand" style="width:100%;margin:2px 0 6px;min-height:46px;background:#fff;color:#1e7d46;border:3px solid #1e7d46;font-weight:800">✍️ Add a book by hand (title + sticker)</button>
     <button id="movemode" style="width:100%;margin:0 0 6px;min-height:46px;background:#fff;color:#1f6fb8;border:3px solid #1f6fb8;font-weight:800">📦 Move books to their final bin (scan PD labels)</button>
     <button id="givemode" style="width:100%;margin:0 0 6px;min-height:46px;background:#fff;color:#b3261e;border:3px solid #b3261e;font-weight:800">🗑️ Give away items (scan or type PD #)</button>
+    <button id="pdreprint" style="width:100%;margin:0 0 6px;min-height:46px;background:#fff;color:#6b3fa0;border:3px solid #6b3fa0;font-weight:800">🖨️ Reprint a label (type the PD #)</button>
     <button id="lbltest" style="width:100%;margin:0 0 6px;min-height:40px;background:#fff;color:#555;border:2px dashed #999;font-weight:700">🖨️ Test label (XXXX) - uses no number</button>
     ${btSetHtml()}
 ${recentHtml()}`;
@@ -274,6 +275,26 @@ ${recentHtml()}`;
   if ($('byhand')) $('byhand').onclick = () => byHand();
   if ($('movemode')) $('movemode').onclick = () => moveMode();
   if ($('givemode')) $('givemode').onclick = () => giveMode();
+  // 2026-12-24 Papa Duck: "can I have it where I can key in a pd# and have it reprint the label again?" - looks up an EXISTING number
+  //   (pipeline.label_lookup, read-only - never hands out a number), lets him fix the title on the label, prints the SAME number again.
+  if ($('pdreprint')) $('pdreprint').onclick = async () => {
+    const b = $('pdreprint'); const raw = prompt('Which PD number? (like 7183)'); if (raw == null || !raw.trim()) return;
+    const was = b.textContent; b.disabled = true; b.textContent = '⏳ Looking it up…';
+    try {
+      const q = await fetch(DAPI, { method: 'POST', headers: { 'content-type': 'application/json', 'x-station-pass': ls.get(PASS_KEY) || '' },
+        body: JSON.stringify({ q: 'select pipeline.label_lookup(' + sqlq(raw.trim()) + ') as r' }) });
+      const j = await q.json().catch(() => null); const r = j && j.ok && j.rows && j.rows[0] ? j.rows[0].r : null;
+      if (!r) throw new Error((j && j.error) || 'the cloud did not answer');
+      if (!r.ok) { alert(r.error || 'Not found'); b.textContent = was; b.disabled = false; return; }
+      const nt = prompt('Reprint ' + r.pd + (r.bin ? ' (' + binLabel(r.bin) + ')' : '') + ' - fix the title on the label if you want, then OK:', r.title || '');
+      if (nt == null) { b.textContent = was; b.disabled = false; return; }
+      const title = nt.trim() || r.title || '';
+      b.textContent = '🖨️ Printing ' + r.pd + '…';
+      if (btOk() && await btPrint(r.pd, title, r.bin || null, true)) { b.textContent = '✅ ' + r.pd + ' printed'; setTimeout(() => { b.textContent = was; b.disabled = false; }, 2500); return; }
+      await sharePng(await labelPng(r.pd, title, r.bin || null), r.pd);
+    } catch(e){ if (!(e && (e.name === 'NotFoundError' || e.name === 'AbortError'))) alert('Reprint: ' + (e.message || e) + '\n\nBackup: the Share → Jadens way still works.'); }
+    b.textContent = was; b.disabled = false;
+  };
   wireBin(); if (binN == null) loadBin();
   // 2026-12-23 Papa Duck (LIFEPAC Bible Diagnostic Test read as "The Holy Bible" $94.99): "Should be able to edit change to goodwill right on the line"
   //   / "Nan ask it to rescan". Two taps each. ⚪ Goodwill moves the scan to the Goodwill pile (its sticker number stays retired).
