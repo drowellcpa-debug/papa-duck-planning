@@ -585,7 +585,8 @@ html.pdc .poolbox, html.pdc .pdconfirmbox { min-width:0 !important; }
 </head>
 <body>
 <div id="gwbar" style="display:none;position:sticky;top:0;z-index:999;background:#c0392b;color:#fff;padding:10px 14px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.3)"></div>
-<h1>🦆 Papa Duck Book Station v88 ⚡ Direct</h1>
+<h1>🦆 Papa Duck Book Station v89 ⚡ Direct</h1>
+<!-- v89 (2026-12-26): New Book scrolls the Current Book band to the top of the screen. -->
 <!-- v88 (2026-12-26) Papa Duck: "too much space I need the book station to be on one screen" - right-hand question column compacted (4 cover buttons in one row, writing-inside on one line, help text only as a hover tip). -->
 <!-- v87 (2026-12-25): the CD / access code question sits under "Any writing inside?" + new 📒 Homeschool book size (3 lb, also asks the CD question). -->
 <!-- v86 (2026-12-21): PD label barcode centered with blank space on both sides (PD labels only - FBA labels untouched). -->
@@ -697,7 +698,7 @@ html.pdc .poolbox, html.pdc .pdconfirmbox { min-width:0 !important; }
 </div>
 
 <!-- CURRENT BOOK -->
-<div class="card cardbook">
+<div class="card cardbook" id="curbookcard">
   <h2>📕 Current Book: <span class="biglabel" id="labelshow">—</span> <span class="badge" id="modebadge">write this number on/in the book</span><span class="badge amzbig" id="amzbadge" style="display:none">amazon — no eBay / no Etsy</span><span class="badge abebig" id="abebadge" style="display:none">AbeBooks ONLY — no eBay row</span><span class="badge ebobig" id="ebobadge" style="display:none">eBay ONLY — no AbeBooks listing</span></h2>
 
   <div class="topgrid">
@@ -3050,6 +3051,15 @@ $('bindll').addEventListener('click', () => bindSet('Loose Leaf'));   // v83
 ['cdtoggle','gametoggle'].forEach(id => { const el = $(id); if (el) el.addEventListener('change', () => { bindPaint(); refreshUploadGate(); }); });
 bindPaint();
 $('newbookbtn-hdr').addEventListener('click', () => $('newbookbtn').click());
+// v89 (2026-12-26) Papa Duck: "when I click new book can you have the screen jump to current book automatically - I still need the top band but only when I scroll up".
+// After New Book really starts a new book (not the "tap again to skip" warning), scroll the Current Book band to the top of the screen.
+$('newbookbtn').addEventListener('click', () => {
+  setTimeout(() => {
+    if (currentItem) return;   // the click only showed the "tap again" warning - stay put
+    const c = $('curbookcard'); if (!c) return;
+    window.scrollTo({ top: c.getBoundingClientRect().top + window.scrollY - 4, behavior: 'smooth' });
+  }, 120);
+});
 $('redoupload').addEventListener('click', e => {
   e.preventDefault();
   if (!confirm('Re-run Upload + Identify for this same book?\n\n'
