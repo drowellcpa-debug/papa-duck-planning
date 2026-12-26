@@ -585,7 +585,8 @@ html.pdc .poolbox, html.pdc .pdconfirmbox { min-width:0 !important; }
 </head>
 <body>
 <div id="gwbar" style="display:none;position:sticky;top:0;z-index:999;background:#c0392b;color:#fff;padding:10px 14px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.3)"></div>
-<h1>🦆 Papa Duck Book Station v87 ⚡ Direct</h1>
+<h1>🦆 Papa Duck Book Station v88 ⚡ Direct</h1>
+<!-- v88 (2026-12-26) Papa Duck: "too much space I need the book station to be on one screen" - right-hand question column compacted (4 cover buttons in one row, writing-inside on one line, help text only as a hover tip). -->
 <!-- v87 (2026-12-25): the CD / access code question sits under "Any writing inside?" + new 📒 Homeschool book size (3 lb, also asks the CD question). -->
 <!-- v86 (2026-12-21): PD label barcode centered with blank space on both sides (PD labels only - FBA labels untouched). -->
 <!-- v85 (2026-12-21): the reader picks the ISBN for THIS copy (back barcode first, else the one for its format). -->
@@ -791,21 +792,21 @@ html.pdc .poolbox, html.pdc .pdconfirmbox { min-width:0 !important; }
            / required question "at the very end before I can send to draft". Upload + Send stays locked until it is answered; Yes ticks 🖋️ Inscription. -->
       <!-- v81 (2026-12-16) Papa Duck: "next to where you ask me if there is any writing in the book, can you also ask me to verify Hard cover or softcover"
            (after Rome of the Caesars PD-3647 went out listed Hardcover but was a softcover with flaps). Required for books before Upload + Send. -->
-      <div id="bindq" style="border:2px solid #e0b84a;background:#fff8e1;border-radius:8px;padding:5px 7px;margin-bottom:3px">
-        <div style="font-weight:800;color:#8a5a00;font-size:.95em">📕 Hardcover or softcover? <span style="font-weight:400">(check it in your hand)</span></div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:4px">
-          <button type="button" id="bindhc" style="flex:1;min-height:36px;padding:3px 6px;margin:0;font-weight:800;border:2px solid #9aa7b4;border-radius:8px;background:#fff;color:#1b1b1b">Hardcover</button>
-          <button type="button" id="bindsc" style="flex:1;min-height:36px;padding:3px 6px;margin:0;font-weight:800;border:2px solid #9aa7b4;border-radius:8px;background:#fff;color:#1b1b1b">Softcover</button>
-          <button type="button" id="bindsp" style="flex:1;min-height:36px;padding:3px 6px;margin:0;font-weight:800;border:2px solid #9aa7b4;border-radius:8px;background:#fff;color:#1b1b1b">Spiral</button>
-          <button type="button" id="bindll" style="flex:1;min-height:36px;padding:3px 6px;margin:0;font-weight:800;border:2px solid #9aa7b4;border-radius:8px;background:#fff;color:#1b1b1b">Loose Leaf</button>
+      <div id="bindq" style="border:2px solid #e0b84a;background:#fff8e1;border-radius:8px;padding:3px 5px;margin-bottom:3px">
+        <div style="font-weight:800;color:#8a5a00;font-size:.9em">📕 Cover? <span style="font-weight:400">(check in hand)</span></div>
+        <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;margin-top:3px">
+          <button type="button" id="bindhc" style="flex:1;min-width:0;min-height:30px;padding:2px 1px;margin:0;font-weight:800;font-size:.78em;line-height:1.1;border:2px solid #9aa7b4;border-radius:8px;background:#fff;color:#1b1b1b">Hard</button>
+          <button type="button" id="bindsc" style="flex:1;min-width:0;min-height:30px;padding:2px 1px;margin:0;font-weight:800;font-size:.78em;line-height:1.1;border:2px solid #9aa7b4;border-radius:8px;background:#fff;color:#1b1b1b">Soft</button>
+          <button type="button" id="bindsp" style="flex:1;min-width:0;min-height:30px;padding:2px 1px;margin:0;font-weight:800;font-size:.78em;line-height:1.1;border:2px solid #9aa7b4;border-radius:8px;background:#fff;color:#1b1b1b">Spiral</button>
+          <button type="button" id="bindll" style="flex:1;min-width:0;min-height:30px;padding:2px 1px;margin:0;font-weight:800;font-size:.78em;line-height:1.1;border:2px solid #9aa7b4;border-radius:8px;background:#fff;color:#1b1b1b">Loose leaf</button>
         </div>
-        <div id="bindqnote" style="font-size:.85em;color:#8a5a00;margin-top:3px">Stiff boards = Hardcover. Bendable cover (even with flaps or a plastic wrap) = Softcover.</div>
+        <div id="bindqnote" style="font-size:.8em;color:#8a5a00;margin-top:2px" title="Stiff boards = Hardcover. Bendable cover (even with flaps or a plastic wrap) = Softcover."></div>
       </div>
-      <div id="inscq" style="border:2px solid #e0b84a;background:#fff8e1;border-radius:8px;padding:5px 7px;margin-bottom:3px">
-        <div style="font-weight:800;color:#8a5a00;font-size:.95em">✍️ Any writing inside? <span style="font-weight:400">(names, notes, dates)</span></div>
-        <div style="display:flex;gap:6px;margin-top:4px">
-          <button type="button" id="inscno" style="flex:1;min-height:36px;padding:3px 6px;margin:0;font-weight:800;border:2px solid #9aa7b4;border-radius:8px;background:#fff;color:#1b1b1b">No</button>
-          <button type="button" id="inscyes" style="flex:1;min-height:36px;padding:3px 6px;margin:0;font-weight:800;border:2px solid #9aa7b4;border-radius:8px;background:#fff;color:#1b1b1b">Yes</button>
+      <div id="inscq" style="border:2px solid #e0b84a;background:#fff8e1;border-radius:8px;padding:3px 5px;margin-bottom:3px">
+        <div style="display:flex;gap:4px;align-items:center">
+          <div style="font-weight:800;color:#8a5a00;font-size:.9em;flex:1.4;line-height:1.1" title="names, notes, dates - check the inside covers, first blank page and title page">✍️ Writing inside?</div>
+          <button type="button" id="inscno" style="flex:1;min-height:30px;padding:2px 4px;margin:0;font-weight:800;border:2px solid #9aa7b4;border-radius:8px;background:#fff;color:#1b1b1b">No</button>
+          <button type="button" id="inscyes" style="flex:1;min-height:30px;padding:2px 4px;margin:0;font-weight:800;border:2px solid #9aa7b4;border-radius:8px;background:#fff;color:#1b1b1b">Yes</button>
         </div>
         <div id="inscpic" style="display:none;margin-top:5px">
           <div style="font-weight:800;color:#8a5a00;font-size:.9em">📷 Is it in the photos?</div>
@@ -814,14 +815,14 @@ html.pdc .poolbox, html.pdc .pdconfirmbox { min-width:0 !important; }
             <button type="button" id="inscpicno" style="flex:1;min-height:36px;padding:3px 6px;margin:0;font-weight:800;border:2px solid #9aa7b4;border-radius:8px;background:#fff;color:#1b1b1b">🙈 Covered up</button>
           </div>
         </div>
-        <div id="inscqnote" style="font-size:.85em;color:#8a5a00;margin-top:3px">Check the inside covers, first blank page and title page — then answer. No photo needed.</div>
+        <div id="inscqnote" style="font-size:.8em;color:#8a5a00;margin-top:2px"></div>
       </div>
       <!-- v87 (2026-12-25) Papa Duck: "add the No-Nothing included question up by any writing inside when it is a college book" -->
-      <div id="tbcdwrap" style="display:none;border:2px solid #e0b84a;background:#fff8e1;border-radius:8px;padding:5px 7px;margin-bottom:3px">
-        <div style="font-weight:800;color:#8a5a00;font-size:.95em">💿 CD, DVD or access code included?</div>
-        <div style="display:flex;gap:6px;margin-top:4px">
-          <button type="button" class="sizebtn" id="tbcdno" style="flex:1;min-width:0;min-height:36px;padding:3px 6px;margin:0;font-weight:800">❌ Nothing included</button>
-          <button type="button" class="sizebtn" id="tbcdyes" style="flex:1;min-width:0;min-height:36px;padding:3px 6px;margin:0;font-weight:800">✅ Yes, included</button>
+      <div id="tbcdwrap" style="display:none;border:2px solid #e0b84a;background:#fff8e1;border-radius:8px;padding:3px 5px;margin-bottom:3px">
+        <div style="font-weight:800;color:#8a5a00;font-size:.9em">💿 CD / access code?</div>
+        <div style="display:flex;gap:4px;margin-top:3px">
+          <button type="button" class="sizebtn" id="tbcdno" style="flex:1;min-width:0;min-height:30px;padding:2px 3px;font-size:.85em;margin:0;font-weight:800">❌ Nothing</button>
+          <button type="button" class="sizebtn" id="tbcdyes" style="flex:1;min-width:0;min-height:30px;padding:2px 3px;font-size:.85em;margin:0;font-weight:800">✅ Included</button>
         </div>
       </div>
       <button id="uploadbtn-hdr" class="hdrupload" disabled>🚀 Upload + Send</button>
@@ -829,7 +830,7 @@ html.pdc .poolbox, html.pdc .pdconfirmbox { min-width:0 !important; }
       <button id="copybtn-hdr" class="copytop" disabled>📤 Send to Drafts</button>
       <span class="savenote" id="copynote-hdr"></span>
       <button id="newbookbtn-hdr" class="hdrnew">➕ New Book (next number)</button>
-      <div class="stackhint">same buttons as the bottom of this card</div>
+      <div class="stackhint" style="display:none">same buttons as the bottom of this card</div>
       <label class="toggle" style="margin:1px 0">
         <input type="checkbox" id="overridetoggle">
         <span>🔁 <b>Override</b> — redo photos</span>
@@ -2995,7 +2996,7 @@ function inscPaint(){
   $('inscpic').style.display = yes ? 'block' : 'none';
   st($('inscpicyes'), yes && (inscAction === 'leave' || inscAction === 'blackout'), '#1f7791'); st($('inscpicno'), yes && inscAction === 'covered', '#1f7791');
   if (yes && !inscAction){ box.style.borderColor = '#e0b84a'; box.style.background = '#fff8e1'; }
-  $('inscqnote').textContent = !yes ? (no ? '✓ No writing inside.' : 'Check the inside covers, first blank page and title page — then answer. No photo needed.')
+  $('inscqnote').textContent = !yes ? (no ? '✓ No writing inside.' : '')
     : !inscAction ? 'Pick one: is the writing in your photos, or covered up?'
     : inscAction === 'covered' ? '✓ Not pictured — the listing says there is an inscription, never the name.'
     : inscAction === 'blackout' ? '✓ Pictured, blacked out — click the corner it sits in on the Privacy blur panel.'
@@ -3039,7 +3040,7 @@ function bindPaint(){
   const st = (b, on) => { b.style.background = on ? '#2e7d32' : '#fff'; b.style.color = on ? '#fff' : '#1b1b1b'; b.style.borderColor = on ? '#2e7d32' : '#9aa7b4'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); };
   st($('bindhc'), bindAns === 'Hardcover'); st($('bindsc'), bindAns === 'Paperback'); st($('bindsp'), bindAns === 'Spiral'); st($('bindll'), bindAns === 'Loose Leaf');
   box.style.borderColor = bindAns ? '#9cc6a0' : '#e0b84a'; box.style.background = bindAns ? '#eef7ef' : '#fff8e1';
-  $('bindqnote').textContent = bindAns ? '✓ ' + (bindAns === 'Paperback' ? 'Softcover' : bindAns) + ' — the listing will say exactly this.' : 'Stiff boards = Hardcover. Bendable cover (even with flaps or a plastic wrap) = Softcover.';
+  $('bindqnote').textContent = bindAns ? '✓ ' + (bindAns === 'Paperback' ? 'Softcover' : bindAns) : '';
 }
 function bindSet(v){ bindAns = v; bindPaint(); refreshUploadGate(); }
 $('bindhc').addEventListener('click', () => bindSet('Hardcover'));
