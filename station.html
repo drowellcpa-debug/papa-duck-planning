@@ -585,7 +585,8 @@ html.pdc .poolbox, html.pdc .pdconfirmbox { min-width:0 !important; }
 </head>
 <body>
 <div id="gwbar" style="display:none;position:sticky;top:0;z-index:999;background:#c0392b;color:#fff;padding:10px 14px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.3)"></div>
-<h1>🦆 Papa Duck Book Station v89 ⚡ Direct</h1>
+<h1>🦆 Papa Duck Book Station v90 ⚡ Direct</h1>
+<!-- v90 (2026-12-26): typing a pre-scanned PD number shows the scanner price + call (List / Goodwill) and reason. -->
 <!-- v89 (2026-12-26): New Book scrolls the Current Book band to the top of the screen. -->
 <!-- v88 (2026-12-26) Papa Duck: "too much space I need the book station to be on one screen" - right-hand question column compacted (4 cover buttons in one row, writing-inside on one line, help text only as a hover tip). -->
 <!-- v87 (2026-12-25): the CD / access code question sits under "Any writing inside?" + new 📒 Homeschool book size (3 lb, also asks the CD question). -->
@@ -2736,6 +2737,20 @@ $('pdconfirm').addEventListener('input', updatePdMatch);
 // Typing the sticker number shows what that number was pre-scanned as, so a wrong tag is caught before the photos go up.
 // (Drafts also flags 🏷️ Sticker check on its own once the cloud reads the book.)
 let prescanT = null, prescanFor = '';
+// v90 (2026-12-26) Papa Duck: "type the pd # of the pre scanned books and see the price it came up with ... this way I would either scan or skip".
+// Shows the scanner's price and its call (List / Goodwill / ...) with its one-line reason, right under the pre-scanned title.
+function prescanPriceLine(r){
+  const lp = Number(r.list_price), sug = String(r.pile_suggested || r.pile || '').toUpperCase();
+  if (!(lp > 0) && !sug) return '';
+  const keep = !sug || sug === 'LIST' || sug === 'HOLD' || sug === 'KEEP';
+  const bg = keep ? '#e8f5e9' : '#fff3e0', fg = keep ? '#1b5e20' : '#b45309';
+  const call = keep ? '🟢 Scanner says LIST' : (sug === 'GOODWILL' ? '⚪ Scanner says GOODWILL' : '🟠 Scanner says ' + qcEsc(sug));
+  return '<div style="background:' + bg + ';color:' + fg + ';border-radius:6px;padding:4px 7px;margin:3px 0;font-weight:800">' +
+    (lp > 0 ? '💲 $' + lp.toFixed(2) + ' · ' : '') + call +
+    (Number(r.buyback_price) > 0 ? ' · buyback $' + Number(r.buyback_price).toFixed(2) : '') +
+    (r.reason ? '<div style="font-weight:400;font-size:.9em;color:#555">' + qcEsc(r.reason) + '</div>' : '') +
+    (keep ? '' : '<div style="font-weight:400;font-size:.9em">Skip it with ⚪ Goodwill below, or photograph it anyway if you disagree.</div>') + '</div>';
+}
 function prescanShow(){
   const el = $('pdprescan'); if (!el) return;
   const d = stickerDigits();
@@ -2752,6 +2767,7 @@ function prescanShow(){
       const pile = String(r.pile || '').toUpperCase();
       el.innerHTML = '<div style="border:2px solid #1f7791;background:#eef7fb;border-radius:8px;padding:6px 8px;font-size:.95em">' +
         '🏷️ <b>' + r.pd + '</b> was pre-scanned as:<div style="font-weight:800;font-size:1.05em;margin:2px 0">' + qcEsc(r.title || '(no title)') + '</div>' +
+        prescanPriceLine(r) +
         (r.bin ? 'Bin ' + r.bin + ' · ' : '') + (pile && pile !== 'LIST' ? '<b style="color:var(--err)">sorted to ' + qcEsc(pile) + '</b> · ' : '') +
         '<b>Is this the book in your hand?</b> If not, the tag may have fallen off another book.' +
         '<div style="margin-top:6px"><label style="font-size:.9em">Title on the label (fix it if the scanner picked the wrong one):</label>' +
