@@ -585,7 +585,8 @@ html.pdc .poolbox, html.pdc .pdconfirmbox { min-width:0 !important; }
 </head>
 <body>
 <div id="gwbar" style="display:none;position:sticky;top:0;z-index:999;background:#c0392b;color:#fff;padding:10px 14px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.3)"></div>
-<h1>🦆 Papa Duck Book Station v91 ⚡ Direct</h1>
+<h1>🦆 Papa Duck Book Station v92 ⚡ Direct</h1>
+<!-- v92 (2026-12-27): the "skip it with Goodwill" hint is hidden when the book is already tossed / sent to Goodwill. -->
 <!-- v91 (2026-12-27): "show finished bins" toggle next to the bin dropdown, to add more books to a finished bin. -->
 <!-- v90 (2026-12-26): typing a pre-scanned PD number shows the scanner price + call (List / Goodwill) and reason. -->
 <!-- v89 (2026-12-26): New Book scrolls the Current Book band to the top of the screen. -->
@@ -2750,7 +2751,7 @@ function prescanPriceLine(r){
     (lp > 0 ? '💲 $' + lp.toFixed(2) + ' · ' : '') + call +
     (Number(r.buyback_price) > 0 ? ' · buyback $' + Number(r.buyback_price).toFixed(2) : '') +
     (r.reason ? '<div style="font-weight:400;font-size:.9em;color:#555">' + qcEsc(r.reason) + '</div>' : '') +
-    (keep ? '' : '<div style="font-weight:400;font-size:.9em">Skip it with ⚪ Goodwill below, or photograph it anyway if you disagree.</div>') + '</div>';
+    (keep || (r.pile && String(r.pile).toUpperCase() !== 'LIST') ? '' : '<div style="font-weight:400;font-size:.9em">Skip it with ⚪ Goodwill below, or photograph it anyway if you disagree.</div>') + '</div>';
 }
 function prescanShow(){
   const el = $('pdprescan'); if (!el) return;
