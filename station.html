@@ -585,7 +585,8 @@ html.pdc .poolbox, html.pdc .pdconfirmbox { min-width:0 !important; }
 </head>
 <body>
 <div id="gwbar" style="display:none;position:sticky;top:0;z-index:999;background:#c0392b;color:#fff;padding:10px 14px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.3)"></div>
-<h1>🦆 Papa Duck Book Station v90 ⚡ Direct</h1>
+<h1>🦆 Papa Duck Book Station v91 ⚡ Direct</h1>
+<!-- v91 (2026-12-27): "show finished bins" toggle next to the bin dropdown, to add more books to a finished bin. -->
 <!-- v90 (2026-12-26): typing a pre-scanned PD number shows the scanner price + call (List / Goodwill) and reason. -->
 <!-- v89 (2026-12-26): New Book scrolls the Current Book band to the top of the screen. -->
 <!-- v88 (2026-12-26) Papa Duck: "too much space I need the book station to be on one screen" - right-hand question column compacted (4 cover buttons in one row, writing-inside on one line, help text only as a hover tip). -->
@@ -4634,6 +4635,7 @@ async function qcBinToPd(pd){ const b = qcBookBin || (qcBin && qcBin.bin); if (!
     else qcBinNote = '';
     qcBinRender();
   } catch(e){} }
+function qcShowDone(){ try { return localStorage.getItem('pd_qc_showdone') === '1'; } catch(e){ return false; } }
 function qcBinRender(){
   pdBinShow();
   const el = $('qcbin'); if (!el) return;
@@ -4642,6 +4644,7 @@ function qcBinRender(){
     '<span style="flex:1;font-weight:800">📦 Your bin: ' + qcBinName(qcBin.bin) + ' <span style="font-weight:600;color:var(--dim)">· ' + (function(){
         const o = (qcBin.all || []).find((x) => Number(x.bin) === Number(qcBin.bin));
         if (o && o.left != null) return o.left + ' to photograph';      // a sorted bin: show what is left, not "28 of 18"
+        if (!o && (qcBin.done || []).some((x) => Number(x.bin) === Number(qcBin.bin))) return '✔ finished bin - adding more books';   // v91
         return Number(qcBin.n || 0) + (qcHold(qcBin.bin) ? '' : ' of ' + Number(qcBin.cap || 18)) + ' books'; })() + '</span>' +
     (qcBinNote ? '<div style="color:#8a5a00;font-weight:800;margin-top:2px">' + qcEsc(qcBinNote) + '</div>' : '') + '</span>' +
     '<select id="qcbinpick" style="min-height:44px;font-weight:700;max-width:46%">' +
@@ -4650,11 +4653,16 @@ function qcBinRender(){
       (qcBin.all || qcBin.mine || [{ bin: qcBin.bin, n: qcBin.n }]).filter((x) => !qcHold(x.bin)).map((x) => '<option value="' + x.bin + '"' + (Number(x.bin) === Number(qcBin.bin) ? ' selected' : '') + '>Bin ' + x.bin + (x.who ? ' · ' + String(x.who).replace(/^\w/, (c) => c.toUpperCase()) : '') + ' · ' + (x.left != null ? x.left + ' to photograph' : (Number(x.bin) === Number(qcBin.bin) ? Number(qcBin.n || 0) : x.n) + ' books') + '</option>').join('') +
       '<option value="' + QC_OFFICE + '"' + (Number(qcBin.bin) === QC_OFFICE ? ' selected' : '') + '>🏢 Office Hold</option>' +
       '<option value="' + QC_SORT + '"' + (Number(qcBin.bin) === QC_SORT ? ' selected' : '') + '>📥 Unit Sort (bin later)</option>' +
-      '<option value="new">🆕 New bin</option></select></div>';
+      '<option value="new">🆕 New bin</option>' +
+      // v91 (2026-12-27) Papa Duck: "I like to only see bins that are needing to scan but it would be great for a toggle to be able to pick past bins"
+      (qcShowDone() && (qcBin.done || []).length ? '<optgroup label="✔ Finished bins">' + (qcBin.done || []).map((x) => '<option value="' + x.bin + '"' + (Number(x.bin) === Number(qcBin.bin) ? ' selected' : '') + '>✔ Bin ' + x.bin + (x.who ? ' · ' + String(x.who).replace(/^\w/, (c) => c.toUpperCase()) : '') + ' · done</option>').join('') + '</optgroup>' : '') +
+      '</select>' +
+      '<label style="font-size:.8em;white-space:nowrap;cursor:pointer" title="Also list bins that are finished, to add more books to one"><input type="checkbox" id="qcbindone"' + (qcShowDone() ? ' checked' : '') + '> show finished bins</label></div>';
+  const dn = $('qcbindone'); if (dn) dn.onchange = () => { try { localStorage.setItem('pd_qc_showdone', dn.checked ? '1' : ''); } catch(e){} qcBinRender(); };
   // 2026-11-14 Papa Duck: "I will have multiple bins open, I need the ability to pick from open or create a new" (garage + office)
   const sel = $('qcbinpick'); if (sel) sel.onchange = async () => {
     // 2026-11-14 "I will pick the bin I am taking pictures of as well, it would be mine or Heathers" - any open bin can be picked for photos
-    const v = sel.value; const mine = qcBin.mine, all = qcBin.all; const pick = (all || []).find((x) => String(x.bin) === v);
+    const v = sel.value; const mine = qcBin.mine, all = qcBin.all, done = qcBin.done; const pick = (all || []).concat(done || []).find((x) => String(x.bin) === v);
     try {
       if (v === 'new') { const r = await api('bin_new', { who: QC_WHO }); qcBin = r; qcBinNote = 'Start Bin ' + r.bin + ' - write ' + r.bin + ' on an empty bin.'; }
       else if (Number(v) === QC_OFFICE) { const r = await api('bin', { bin: QC_OFFICE }); qcBin = Object.assign({}, r, { bin: QC_OFFICE }); qcBinNote = 'Sets for the office collect here until you scan them in the office.'; }
@@ -4662,7 +4670,7 @@ function qcBinRender(){
       else if (pick && pick.who && pick.who !== QC_WHO) { const r = await api('bin', { bin: Number(v) }); qcBin = Object.assign({}, r, { bin: Number(v) }); qcBinNote = '📸 Photographing ' + String(pick.who).replace(/^\w/, (c) => c.toUpperCase()) + "'s Bin " + v; }
       else { const r = await api('bin_take', { bin: Number(v), who: QC_WHO }); qcBin = r; qcBinNote = ''; }
       try { localStorage.setItem('pd_qc_bin', String(qcBin.bin)); } catch(e){}
-      const m = await api('bin_mine', { who: QC_WHO }); qcBin.mine = m.mine || mine; qcBin.all = m.all || all;
+      const m = await api('bin_mine', { who: QC_WHO }); qcBin.mine = m.mine || mine; qcBin.all = m.all || all; qcBin.done = m.done || done;
     } catch(e){ qcBinNote = (e && e.message) || 'Could not switch bins'; }
     qcBinRender();
   };
@@ -4671,10 +4679,10 @@ async function qcBinLoad(){
   try {
     const m = await api('bin_mine', { who: QC_WHO });
     let keep = null; try { keep = Number(localStorage.getItem('pd_qc_bin')) || null; } catch(e){}
-    const kp = keep && (m.all || m.mine || []).find((x) => Number(x.bin) === keep);
-    if (qcHold(keep)) { try { const r = await api('bin', { bin: keep }); qcBin = Object.assign({}, r, { bin: keep }); qcBin.mine = m.mine; qcBin.all = m.all; } catch(e){ qcBin = m; } }
+    const kp = keep && (m.all || m.mine || []).concat(m.done || []).find((x) => Number(x.bin) === keep);
+    if (qcHold(keep)) { try { const r = await api('bin', { bin: keep }); qcBin = Object.assign({}, r, { bin: keep }); qcBin.mine = m.mine; qcBin.all = m.all; qcBin.done = m.done; } catch(e){ qcBin = m; } }
     else if (keep && keep !== Number(m.bin) && kp) {
-      try { const r = kp.who && kp.who !== QC_WHO ? await api('bin', { bin: keep }) : await api('bin_take', { bin: keep, who: QC_WHO }); qcBin = Object.assign({}, r, { bin: keep }); qcBin.mine = m.mine; qcBin.all = m.all; } catch(e){ qcBin = m; }
+      try { const r = kp.who && kp.who !== QC_WHO ? await api('bin', { bin: keep }) : await api('bin_take', { bin: keep, who: QC_WHO }); qcBin = Object.assign({}, r, { bin: keep }); qcBin.mine = m.mine; qcBin.all = m.all; qcBin.done = m.done; } catch(e){ qcBin = m; }
     } else qcBin = m;
     qcBinRender();
   } catch(e){ setTimeout(qcBinLoad, 15000); }
