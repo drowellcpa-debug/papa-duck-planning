@@ -47,7 +47,9 @@ const LP_FN = new Set(["audit.report_full","bd.add_book","bd.board","bd.bought",
   "pipeline.combine_list","pipeline.combine_send","pipeline.combine_dismiss","pipeline.sold_today","pipeline.draft_bin_set","pipeline.pile_manual","pipeline.pd_prescan",
   "pipeline.hold_board","pipeline.hold_mark","pipeline.hold_check","pipeline.hold_list_now",
   "pipeline.qty_lookup","pipeline.qty_add","pipeline.qty_adds_recent","pipeline.have_isbn","pipeline.have_book","pipeline.title_set","pipeline.label_add","pipeline.pd_used",
-  "pipeline.discard_pd","pipeline.discard_undo"]);
+  "pipeline.discard_pd","pipeline.discard_undo",
+  // 2026-12-28 Launch Pad "📦 Move a bin" (old square bins by PD range -> new numbered bins, Goodwill pull list)
+  "pipeline.binmove_open","pipeline.binmove_start","pipeline.binmove_set","pipeline.binmove_cancel","pipeline.binmove_finish"]);
 const LIT = "(?:-?\\d+(?:\\.\\d+)?|null|true|false|'(?:[^']|'')*'(?:::jsonb)?|array\\[(?:\\d+(?:,\\d+)*)?\\]::bigint\\[\\])";
 const LP_CALL = new RegExp("^select ((?:pipeline|bd|audit)\\.[a-z_]+)\\((" + LIT + "(?:, ?" + LIT + ")*)?\\)(?: as [a-z]+)?$", "s");
 const norm = (x: string) => x.replace(/\s+/g, " ").trim();

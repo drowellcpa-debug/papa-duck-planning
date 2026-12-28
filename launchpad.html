@@ -162,6 +162,10 @@ textarea.pdlist { width: 100%; font-family: var(--f-mono); font-size: .9rem; pad
 /* 2026-11-18 Papa Duck: "can everything be in collapsed mode except sales to be shipped out" - tap a card's title to open it */
 .card.cz-closed > :not(.cz-head) { display: none !important }
 .card.cz > .cz-head { cursor: pointer }
+.bmmove { border: 2px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-top: 10px }
+.bmrow { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; padding: 6px 0; border-top: 1px solid var(--line) }
+.bmrow.bmdone { opacity: .75 } .bmbtns { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; flex: 0 0 auto; max-width: 52% }
+.bmbtns button { padding: 6px 9px; font-size: .85rem }
 .cz-h::before { content: "▾ "; color: var(--muted); font-size: .8em }
 .card.cz-closed .cz-h::before { content: "▸ " }
 .card.cz-closed { padding-bottom: 12px }
@@ -200,6 +204,8 @@ textarea.pdlist { width: 100%; font-family: var(--f-mono); font-size: .9rem; pad
 <div id="nighttop" style="max-width:1320px;margin:0 auto;padding:14px max(16px, 2vw) 0;display:flex;flex-direction:column;gap:18px"></div>
 <div id="shiptop" style="max-width:1320px;margin:0 auto;padding:14px max(16px, 2vw) 0"></div>
 <div id="healthbox" style="max-width:1320px;margin:0 auto;padding:14px max(16px, 2vw) 0"></div>
+<!-- 2026-12-28 Papa Duck: "I open the launch pad at the storage unit" - 📦 Move a bin sits near the top so it is easy on the phone -->
+<div id="binmovebox" style="max-width:1320px;margin:0 auto;padding:14px max(16px, 2vw) 0"></div>
 <div class="wrap">
   <div style="display:flex;flex-direction:column;gap:18px;min-width:0"><div id="combinebox"></div><main id="main"><p class="empty">Loading tonight's blast off…</p></main>
   <div id="bdbox"></div>
@@ -1800,7 +1806,7 @@ async function refresh(force) {
     gaps = (rows[0] && rows[0].g) || []; live = (rows[0] && rows[0].lc) || [];
     tickClock();
     if (!hist || Date.now() - histAt > 60000) { histAt = Date.now(); loadHist(); }
-    loadBd(); loadTodo(); loadVb(); loadHealth(); loadCombine(); loadSold(); loadHold(); loadQty();
+    loadBd(); loadTodo(); loadVb(); loadHealth(); loadCombine(); loadSold(); loadHold(); loadQty(); loadBinMove();
     render();
     autoVerify();
   } catch (e) { showError(e); }
@@ -1925,6 +1931,102 @@ function renderHold() {
   el.querySelectorAll("[data-hold]").forEach((b) => b.onclick = () => holdTap(b.dataset.hold, b.dataset.hst));
   const hn = $("holdnow"); if (hn) hn.onclick = async () => { hn.disabled = true; hn.textContent = "Checking Amazon…";
     try { await q("select pipeline.hold_check() as r"); } catch (e) { showError(e); } setTimeout(() => loadHold(true), 25000); };
+}
+
+// ---------- 📦 Move a bin (Papa Duck 2026-12-28): the old square bins are labeled by PD range. At the storage unit, on his phone:
+//   "when I give you the range, you list the books ..., show me the ones to get rid off and I click off the ones I have to verify".
+//   Type the first and last PD -> the app reserves the next bin number (bin numbers are never reused, like PD numbers) and lists every
+//   book: 🟡 Goodwill (Pulled / Keep / Can't find), ✅ Keep, ⚪ already gone, 🔵 somewhere else. Done -> the cloud (bin-shelve) writes the
+//   bin number to Airtable and takes the pulled Goodwill books off every store.
+let bm = { moves: [], at: 0, from: "", to: "", busy: false, msg: "", arm: "" , showKeep: {} };
+async function loadBinMove(force) {
+  if (!force && Date.now() - bm.at < 60000) return renderBinMove();
+  bm.at = Date.now();
+  try { const r = await q("select pipeline.binmove_open() as r"); bm.moves = (r[0] && r[0].r) || []; } catch (e) { console.log("[binmove]", e); }
+  renderBinMove();
+  if (bm.moves.some((m) => m.status === "applying")) setTimeout(() => loadBinMove(true), 8000);
+}
+async function bmStart() {
+  bm.from = ($("bmfrom") || {}).value || ""; bm.to = ($("bmto") || {}).value || "";
+  if (!bm.from || !bm.to) { bm.msg = "Type the first and last PD number."; return renderBinMove(); }
+  bm.busy = true; bm.msg = "Getting the list…"; renderBinMove();
+  try { const r = await q(`select pipeline.binmove_start(${lit(bm.from)}, ${lit(bm.to)}) as r`); const x = r[0] && r[0].r;
+    if (x && x.ok) { bm.from = ""; bm.to = ""; bm.msg = ""; window.lpCardOpen && window.lpCardOpen("Move a bin", true); }
+    else bm.msg = "⚠️ " + ((x && x.error) || "Didn't work - try again.");
+  } catch (e) { bm.msg = "⚠️ " + (e.message || String(e)); }
+  bm.busy = false; bm.at = 0; loadBinMove(true);
+}
+async function bmSet(id, pd, act) {
+  try { const r = await q(`select pipeline.binmove_set(${Number(id)}, ${lit(pd)}, ${lit(act)}) as r`); const x = r[0] && r[0].r;
+    if (x && x.move) bm.moves = bm.moves.map((m) => m.id === x.move.id ? x.move : m);
+  } catch (e) { showError(e); }
+  renderBinMove();
+}
+async function bmFinish(id, btn) {
+  const k = "fin:" + id;
+  if (bm.arm !== k) { bm.arm = k; setTimeout(() => { if (bm.arm === k) { bm.arm = ""; renderBinMove(); } }, 6000); return renderBinMove(); }
+  bm.arm = ""; btn.disabled = true;
+  try { const r = await q(`select pipeline.binmove_finish(${Number(id)}) as r`); const x = r[0] && r[0].r; if (x && !x.ok) bm.msg = "⚠️ " + x.error; } catch (e) { showError(e); }
+  bm.at = 0; loadBinMove(true);
+}
+async function bmCancel(id) {
+  const k = "can:" + id;
+  if (bm.arm !== k) { bm.arm = k; setTimeout(() => { if (bm.arm === k) { bm.arm = ""; renderBinMove(); } }, 6000); return renderBinMove(); }
+  bm.arm = "";
+  try { await q(`select pipeline.binmove_cancel(${Number(id)}) as r`); } catch (e) { showError(e); }
+  bm.at = 0; loadBinMove(true);
+}
+function renderBinMove() {
+  const el = $("binmovebox"); if (!el) return;
+  const fmtD = (d) => d ? new Date(d + "T12:00:00").toLocaleDateString([], { month: "short", year: "numeric" }) : "";
+  const moveHtml = (m) => {
+    const it = m.items || [], gw = it.filter((i) => i.verdict === "goodwill"), keep = it.filter((i) => i.verdict === "keep"),
+      gone = it.filter((i) => i.verdict === "gone"), els = it.filter((i) => i.verdict === "elsewhere");
+    const undecided = gw.filter((i) => !i.action).length, open = m.status === "open";
+    const pulledN = gw.filter((i) => i.action === "pulled").length;
+    const gRow = (i) => `<div class="bmrow${i.action ? " bmdone" : ""}"><div style="min-width:0"><b>${esc(i.pd)}</b> ${esc(i.title)}
+        <div class="muted" style="font-size:.82rem">${money(i.price)}${i.qty > 1 ? " · " + i.qty + " copies" : ""} · ${esc(i.why || "")}</div>${i.applied ? `<div style="font-size:.8rem">${esc(i.applied)}</div>` : ""}</div>
+      <div class="bmbtns">${open ? `<button class="${i.action === "pulled" ? "" : "ghost"}" data-bm="${m.id}" data-pd="${esc(i.pd)}" data-act="pulled">${i.action === "pulled" ? "✓ Pulled" : "Pulled"}</button>
+        <button class="${i.action === "keep" ? "" : "ghost"}" data-bm="${m.id}" data-pd="${esc(i.pd)}" data-act="keep">${i.action === "keep" ? "✓ Keep" : "Keep"}</button>
+        <button class="${i.action === "missing" ? "" : "ghost"}" data-bm="${m.id}" data-pd="${esc(i.pd)}" data-act="missing">${i.action === "missing" ? "✓ Can't find" : "Can't find"}</button>`
+        : `<span class="muted">${i.action === "pulled" ? "🟡 Goodwill" : i.action === "keep" ? "✅ Kept" : "❓ Not found"}</span>`}</div></div>`;
+    const kRow = (i) => `<div class="bmrow"><div style="min-width:0"><b>${esc(i.pd)}</b> ${esc(i.title)} <span class="muted" style="font-size:.82rem">${money(i.price)}${i.listed ? " · listed " + fmtD(i.listed) : ""}</span></div>
+      <div class="bmbtns">${open ? `<button class="ghost" data-bm="${m.id}" data-pd="${esc(i.pd)}" data-act="goodwill" title="Pull this one too">🟡 Goodwill it</button>` : ""}</div></div>`;
+    const oRow = (i) => `<div style="font-size:.86rem"><b>${esc(i.pd)}</b> ${esc(i.title)} <span class="muted">· ${esc(i.why || "")}</span></div>`;
+    const head = `<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px">
+      <div><div class="muted" style="font-size:.86rem">${esc(m.from)} to ${esc(m.to)} · ${it.length} books</div>
+        <div style="font-size:1.6rem;font-weight:800;line-height:1.2">✏️ Write <span style="background:#F2C230;padding:0 10px;border-radius:8px">BIN ${Number(m.bin)}</span> on the new bin</div></div>
+      ${m.status === "applying" ? `<span class="pill running">⏳ Updating the stores…</span>` : m.status === "done" ? `<span class="pill closed">✅ Done</span>` : ""}</div>`;
+    if (m.status === "done") {
+      const r = m.result || {};
+      return `<div class="bmmove">${head}<p style="margin:6px 0 0">✅ ${Number(r.kept) || 0} books are now in <b>bin ${Number(m.bin)}</b>, ${Number(r.goodwill) || 0} went to Goodwill and are off every store${Number(r.missing) ? `, ${Number(r.missing)} not found (taken off the stores)` : ""}.${r.problems ? ` <b style="color:var(--red)">Check: ${esc(r.problem_pds || "")}</b>` : ""}</p></div>`;
+    }
+    const showK = bm.showKeep[m.id];
+    return `<div class="bmmove">${head}
+      <h3 style="margin:10px 0 4px">🟡 Goodwill · ${gw.length}${gw.length ? ` <span class="muted" style="font-weight:400;font-size:.86rem">(${pulledN} pulled${undecided ? `, ${undecided} to check` : ""})</span>` : ""}</h3>
+      ${gw.length ? gw.map(gRow).join("") : `<p class="muted" style="margin:0">None in this range by the Goodwill rule. You can still tap 🟡 Goodwill it on any book below.</p>`}
+      <h3 style="margin:12px 0 4px;cursor:pointer" data-bmk="${m.id}">✅ Keep · ${keep.length} <span class="muted" style="font-weight:400;font-size:.86rem">${showK ? "▾ hide" : "▸ show the list"}</span></h3>
+      ${showK ? keep.map(kRow).join("") : ""}
+      ${els.length ? `<h3 style="margin:12px 0 4px">🔵 Somewhere else · ${els.length}</h3>${els.map(oRow).join("")}` : ""}
+      ${gone.length ? `<details style="margin-top:10px"><summary><b>⚪ Already sold or gone · ${gone.length}</b> <span class="muted">- if one is in the bin, set it aside and tell Claude</span></summary>${gone.map(oRow).join("")}</details>` : ""}
+      ${open ? `<div class="row" style="margin-top:12px"><button id="bmfin${m.id}" ${undecided ? "disabled" : ""}>${bm.arm === "fin:" + m.id ? "Tap again to finish" : "✅ Done - update the app and stores"}</button>
+        <button class="ghost" id="bmcan${m.id}">${bm.arm === "can:" + m.id ? "Tap again to cancel" : "Cancel this bin"}</button>
+        ${undecided ? `<span class="muted" style="font-size:.86rem">Tap Pulled, Keep or Can't find on each 🟡 book first.</span>` : ""}</div>` : ""}</div>`;
+  };
+  const active = bm.moves.filter((m) => m.status !== "done"), done = bm.moves.filter((m) => m.status === "done");
+  el.innerHTML = `<section class="card" aria-label="Move a bin">
+    <div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">📦 Move a bin</h2>${active.length ? `<span class="hpill green">${active.length} open</span>` : ""}</div>
+    <p class="muted" style="margin:0;font-size:.88rem">Type the first and last PD number on the old bin. You get the new bin number and the books to pull for Goodwill.</p>
+    <div class="row" style="align-items:center;gap:8px"><span>PD</span><input id="bmfrom" inputmode="numeric" placeholder="first" value="${esc(bm.from)}" style="width:90px;font-size:1.1rem;padding:8px">
+      <span>to</span><input id="bmto" inputmode="numeric" placeholder="last" value="${esc(bm.to)}" style="width:90px;font-size:1.1rem;padding:8px">
+      <button id="bmgo" ${bm.busy ? "disabled" : ""}>${bm.busy ? "Getting the list…" : "Get list"}</button></div>
+    ${bm.msg ? `<p style="margin:0"><b>${esc(bm.msg)}</b></p>` : ""}
+    ${active.map(moveHtml).join("")}${done.map(moveHtml).join("")}</section>`;
+  const g = $("bmgo"); if (g) g.onclick = bmStart;
+  ["bmfrom", "bmto"].forEach((x) => { const i = $(x); if (i) i.onkeydown = (e) => { if (e.key === "Enter") bmStart(); }; });
+  el.querySelectorAll("[data-bm]").forEach((b) => b.onclick = () => bmSet(b.dataset.bm, b.dataset.pd, b.dataset.act));
+  el.querySelectorAll("[data-bmk]").forEach((h) => h.onclick = () => { bm.showKeep[h.dataset.bmk] = !bm.showKeep[h.dataset.bmk]; renderBinMove(); });
+  bm.moves.forEach((m) => { const f = $("bmfin" + m.id); if (f) f.onclick = () => bmFinish(m.id, f); const c = $("bmcan" + m.id); if (c) c.onclick = () => bmCancel(m.id); });
 }
 // ---------- ➕ Add copies (Papa Duck 2026-11-22): "I need the ability to grab an old Pd# and add additional quanity" ...
 //   "the only issue is how do I know the condition we listed before?" -> type the PD, Look up shows the cover, title and the CONDITION it is
