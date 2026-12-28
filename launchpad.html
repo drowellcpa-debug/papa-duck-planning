@@ -206,6 +206,7 @@ textarea.pdlist { width: 100%; font-family: var(--f-mono); font-size: .9rem; pad
 <div id="healthbox" style="max-width:1320px;margin:0 auto;padding:14px max(16px, 2vw) 0"></div>
 <!-- 2026-12-28 Papa Duck: "I open the launch pad at the storage unit" - 📦 Move a bin sits near the top so it is easy on the phone -->
 <div id="binmovebox" style="max-width:1320px;margin:0 auto;padding:14px max(16px, 2vw) 0"></div>
+<div id="abereportbox" style="max-width:1320px;margin:0 auto;padding:14px max(16px, 2vw) 0"></div>
 <div class="wrap">
   <div style="display:flex;flex-direction:column;gap:18px;min-width:0"><div id="combinebox"></div><main id="main"><p class="empty">Loading tonight's blast off…</p></main>
   <div id="bdbox"></div>
@@ -1511,19 +1512,26 @@ function verifyCard() {
   const probs = CHS.flatMap((c) => (v.channels[c] ? v.channels[c].problems : []).map((p) => `${names[c]}: ${p}`));
   const t = new Date(v.checked_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   // live-on-the-store column: eBay + Etsy are read back by the sender at send time; AbeBooks photos + Amazon status come from launch-check
+  // 2026-12-28 Papa Duck (with Perplexity): AbeBooks takes 6-24 hours to show new photos - say "waiting on AbeBooks" for the first
+  //   24 hours after the photos went up (the latest AbeBooks job of the night), and never re-send photos before then.
+  const abeJ = (nightJobs().abe || []), abeAt = abeJ.reduce((a, j) => { const t = Date.parse(j.finished || j.started || j.created || 0) || 0; return t > a ? t : a; }, 0);
+  const abeEarly = abeAt && Date.now() - abeAt < 24 * 3600e3, abeReady = abeAt ? new Date(abeAt + 24 * 3600e3) : null;
   const liveCell = (c) => {
     const x = v.channels[c]; if (!x || !x.listed) return `<span class="muted">—</span>`;
     if (c === "ebay" || c === "ebay_other" || c === "etsy") return `<span class="ok">✅ ${x.listed} live</span>`;
     const L = live.filter((r) => r.ch === c), ok = L.filter((r) => r.st === "ok" || r.st === "pulled").length;
     if (!L.length) return `<span class="muted">${liveBusy ? "checking…" : "not checked yet"}</span>`;
     const bad = L.filter((r) => r.st === "problem").length;
+    if (c === "abe" && ok < x.listed && abeEarly && !bad) return `<span>⏳ waiting on AbeBooks <span class="muted">(${ok} of ${x.listed} confirmed)</span></span>`;
     return `<span class="${ok === x.listed ? "ok" : ""}">${ok === x.listed ? "✅" : bad ? "⚠️" : "⏳"} ${ok} of ${x.listed}${c === "abe" ? " with photos" : " done"}${L.some((r) => r.st === "pulled") ? ` (${L.filter((r) => r.st === "pulled").length} pulled)` : ""}</span>`;
   };
   const liveRows = CHS.filter((c) => v.channels[c]).map((c) => `<span><b>${names[c]}</b></span>` + cells[c] + liveCell(c)).join("");
   const waitAbe = live.filter((r) => r.ch === "abe" && r.st !== "ok"), waitAmz = live.filter((r) => r.ch === "amazon" && r.st !== "ok" && r.st !== "pulled"), pulled = live.filter((r) => r.st === "pulled");
   const lastLive = live.length ? new Date(live.reduce((a, r) => r.at > a ? r.at : a, "")).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
   const liveNote = (waitAbe.length || waitAmz.length) ? `<div class="notice" style="font-weight:400;border:2px solid var(--yellow);background:var(--yellow-bg)">
-      ${waitAbe.length ? `<b>AbeBooks photos not showing yet (${waitAbe.length}):</b> ${waitAbe.map((r) => esc(r.pd)).join(", ")}<br>` : ""}
+      ${waitAbe.length ? (abeEarly
+        ? `<b>⏳ Waiting on AbeBooks (${waitAbe.length}):</b> ${waitAbe.map((r) => esc(r.pd)).join(", ")}<br><span class="muted" style="font-size:.9rem">AbeBooks takes 6 to 24 hours to show new photos - nothing to do. Photos are not re-sent before ${esc(abeReady.toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }))}.</span><br>`
+        : `<b>AbeBooks photos not confirmed after 24 hours (${waitAbe.length}):</b> ${waitAbe.map((r) => esc(r.pd)).join(", ")} <span class="muted">- import the AbeBooks Listing Report below to check the photo counts.</span><br>`) : ""}
       ${waitAmz.length ? `<b>Amazon still processing (${waitAmz.length}):</b> ${waitAmz.map((r) => `${esc(r.pd)}${r.st === "problem" ? " ⚠️ " + esc(r.d) : ""}`).join(", ")}<br>` : ""}
       <span class="muted" style="font-size:.9rem">Usually 15 to 45 minutes. I re-check the live stores every 10 minutes by myself${lastLive ? ` (last check ${esc(lastLive)})` : ""}. If any are still waiting after an hour, tell Claude.</span></div>` : "";
   return `<section class="card" aria-label="Confirmation">${head}
@@ -1806,7 +1814,7 @@ async function refresh(force) {
     gaps = (rows[0] && rows[0].g) || []; live = (rows[0] && rows[0].lc) || [];
     tickClock();
     if (!hist || Date.now() - histAt > 60000) { histAt = Date.now(); loadHist(); }
-    loadBd(); loadTodo(); loadVb(); loadHealth(); loadCombine(); loadSold(); loadHold(); loadQty(); loadBinMove();
+    loadBd(); loadTodo(); loadVb(); loadHealth(); loadCombine(); loadSold(); loadHold(); loadQty(); loadBinMove(); renderAbeRep();
     render();
     autoVerify();
   } catch (e) { showError(e); }
@@ -1939,6 +1947,58 @@ function renderHold() {
 //   book: 🟡 Goodwill (Pulled / Keep / Can't find), ✅ Keep, ⚪ already gone, 🔵 somewhere else. Done -> the cloud (bin-shelve) writes the
 //   bin number to Airtable and takes the pulled Goodwill books off every store.
 let bm = { moves: [], at: 0, from: "", to: "", busy: false, msg: "", arm: "" , showKeep: {} };
+// 2026-12-28 Papa Duck: "the Listing Report includes Number of Images per listing. Add an import for that report to the Launch Pad
+//   and match it on listing ID." AbeBooks has no read API, so he downloads the report (My Downloads -> Request Listings Report) and drops it here.
+const ar = { msg: "", busy: false, res: null };
+function arSplit(line, d) { // one CSV/TSV line -> cells (handles "quoted, cells")
+  if (d === "\t") return line.split("\t").map((c) => c.replace(/^"|"$/g, "").trim());
+  const out = []; let cur = "", qt = false;
+  for (let i = 0; i < line.length; i++) { const ch = line[i];
+    if (qt) { if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') qt = false; else cur += ch; }
+    else if (ch === '"') qt = true; else if (ch === d) { out.push(cur.trim()); cur = ""; } else cur += ch; }
+  out.push(cur.trim()); return out;
+}
+async function arFile(f) {
+  if (!f) return;
+  ar.busy = true; ar.res = null; ar.msg = "Reading " + f.name + "…"; renderAbeRep();
+  try {
+    const txt = await f.text(), lines = txt.split(/\r?\n/).filter((l) => l.trim());
+    if (lines.length < 2) throw new Error("That file looks empty.");
+    const d = (lines[0].match(/\t/g) || []).length > (lines[0].match(/,/g) || []).length ? "\t" : (lines[0].includes("|") && !lines[0].includes(",") ? "|" : ",");
+    const head = arSplit(lines[0], d).map((h) => h.toLowerCase()), rows = lines.slice(1).map((l) => arSplit(l, d));
+    const find = (re) => head.findIndex((h) => re.test(h));
+    let iImg = find(/(number of )?images?|pictures?|photos?/), iLid = find(/listing ?id|abebooks? ?(book )?id|^book ?id$|^id$/),
+      iPd = find(/vendor|seller ?(inventory|book|sku)|sku|inventory ?#?|your ?(book )?id/), iTi = find(/^title/);
+    if (iPd < 0) { const n = head.length; for (let c = 0; c < n && iPd < 0; c++) if (rows.slice(0, 50).filter((r) => /^PD-\d{4}[A-Z]?$/i.test(r[c] || "")).length > 5) iPd = c; }
+    if (iPd < 0) throw new Error("Couldn't find the PD number column. Columns seen: " + head.slice(0, 12).join(", "));
+    if (iImg < 0) throw new Error("Couldn't find the number-of-images column. Columns seen: " + head.slice(0, 12).join(", "));
+    const data = rows.map((r) => ({ pd: (r[iPd] || "").toUpperCase(), lid: iLid >= 0 ? (r[iLid] || "") : "", img: (r[iImg] || "").replace(/\D/g, ""), title: iTi >= 0 ? (r[iTi] || "").slice(0, 120) : "" }))
+      .filter((x) => /^PD-\d{4}[A-Z]?$/.test(x.pd));
+    if (!data.length) throw new Error("No PD numbers found in that file.");
+    for (let i = 0; i < data.length; i += 800) {
+      ar.msg = `Saving ${Math.min(i + 800, data.length)} of ${data.length}…`; renderAbeRep();
+      await q(`select pipeline.abe_report_import(${lit(JSON.stringify(data.slice(i, i + 800)))}::jsonb) as r`);
+    }
+    ar.msg = "Comparing with what we sent…"; renderAbeRep();
+    const r = await q("select pipeline.abe_report_apply() as r"); ar.res = (r[0] && r[0].r) || null;
+    ar.msg = `Imported ${data.length} AbeBooks listings.`;
+    if (typeof refresh === "function") try { refresh(); } catch (_) {}
+  } catch (e) { ar.msg = "⚠️ " + (e.message || e); }
+  ar.busy = false; renderAbeRep();
+}
+function renderAbeRep() {
+  const el = $("abereportbox"); if (!el) return;
+  const x = ar.res, short = (x && x.short) || [], miss = (x && x.missing) || [];
+  el.innerHTML = `<section class="card" aria-label="AbeBooks photo check">
+    <details${ar.msg || x ? " open" : ""}><summary><b>📷 AbeBooks photo check</b> <span class="muted">- drop in the AbeBooks Listing Report to see which books have their pictures</span></summary>
+    <p class="muted" style="margin:8px 0">On AbeBooks: <b>My Downloads → Request Listings Report</b>. When it's ready, download it and drop it here. Books sent less than 24 hours ago are left alone - AbeBooks is still loading them.</p>
+    <label class="btn" style="display:inline-block;cursor:pointer">${ar.busy ? "Working…" : "Choose the report file"}<input type="file" accept=".csv,.txt,.tsv,.tab" style="display:none" ${ar.busy ? "disabled" : ""} onchange="arFile(this.files[0])"></label>
+    ${ar.msg ? `<p style="margin:8px 0">${esc(ar.msg)}</p>` : ""}
+    ${x && x.ok ? `<p style="margin:6px 0">✅ <b>${x.with_photos}</b> of ${x.checked} recent books have all their photos on AbeBooks.${x.too_new ? ` <span class="muted">${x.too_new} still inside the 24 hours - waiting on AbeBooks.</span>` : ""}</p>
+      ${short.length ? `<p style="margin:6px 0">⚠️ <b>Short on photos (${short.length}):</b> ${short.map((s) => `${esc(s.pd)} <span class="muted">(${s.has} of ${s.sent})</span>`).join(", ")} <span class="muted">- tell Claude "re-send Abe photos" for these.</span></p>` : ""}
+      ${miss.length ? `<p style="margin:6px 0">❓ <b>Not in the report (${miss.length}):</b> ${miss.map(esc).join(", ")}</p>` : ""}` : (x && !x.ok ? `<p>⚠️ ${esc(x.error || "")}</p>` : "")}
+    </details></section>`;
+}
 async function loadBinMove(force) {
   if (!force && Date.now() - bm.at < 60000) return renderBinMove();
   bm.at = Date.now();
