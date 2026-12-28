@@ -1982,7 +1982,9 @@ function renderBinMove() {
   const moveHtml = (m) => {
     const it = m.items || [], gw = it.filter((i) => i.verdict === "goodwill"), keep = it.filter((i) => i.verdict === "keep"),
       gone = it.filter((i) => i.verdict === "gone"), els = it.filter((i) => i.verdict === "elsewhere");
-    const undecided = gw.filter((i) => !i.action).length, open = m.status === "open";
+    const open = m.status === "open";
+    const undecided = gw.filter((i) => !i.action).length + keep.filter((i) => i.action === "keep" && !i.seen).length + gw.filter((i) => i.action === "keep" && !i.seen).length;
+    const keepLeft = keep.filter((i) => i.action === "keep" && !i.seen).length, keepDone = keep.length - keepLeft;
     const pulledN = gw.filter((i) => i.action === "pulled").length;
     const gRow = (i) => `<div class="bmrow${i.action ? " bmdone" : ""}"><div style="min-width:0"><b>${esc(i.pd)}</b> ${esc(i.title)}
         <div class="muted" style="font-size:.82rem">${money(i.price)}${i.qty > 1 ? " · " + i.qty + " copies" : ""} · ${esc(i.why || "")}</div>${i.applied ? `<div style="font-size:.8rem">${esc(i.applied)}</div>` : ""}</div>
@@ -1990,8 +1992,11 @@ function renderBinMove() {
         <button class="${i.action === "keep" ? "" : "ghost"}" data-bm="${m.id}" data-pd="${esc(i.pd)}" data-act="keep">${i.action === "keep" ? "✓ Keep" : "Keep"}</button>
         <button class="${i.action === "missing" ? "" : "ghost"}" data-bm="${m.id}" data-pd="${esc(i.pd)}" data-act="missing">${i.action === "missing" ? "✓ Can't find" : "Can't find"}</button>`
         : `<span class="muted">${i.action === "pulled" ? "🟡 Goodwill" : i.action === "keep" ? "✅ Kept" : "❓ Not found"}</span>`}</div></div>`;
-    const kRow = (i) => `<div class="bmrow"><div style="min-width:0"><b>${esc(i.pd)}</b> ${esc(i.title)} <span class="muted" style="font-size:.82rem">${money(i.price)}${i.listed ? " · listed " + fmtD(i.listed) : ""}</span></div>
-      <div class="bmbtns">${open ? `<button class="ghost" data-bm="${m.id}" data-pd="${esc(i.pd)}" data-act="goodwill" title="Pull this one too">🟡 Goodwill it</button>` : ""}</div></div>`;
+    // 2026-12-28 "can I click off the books as I move them in the new bin to verify our iventory is correct as well?" - ✓ In bin / Can't find
+    const kRow = (i) => `<div class="bmrow${i.seen || i.action === "missing" ? " bmdone" : ""}"><div style="min-width:0">${i.seen ? "✓ " : i.action === "missing" ? "❓ " : ""}<b>${esc(i.pd)}</b> ${esc(i.title)} <span class="muted" style="font-size:.82rem">${money(i.price)}${i.qty > 1 ? " · " + i.qty + " copies" : ""}${i.listed ? " · listed " + fmtD(i.listed) : ""}</span></div>
+      <div class="bmbtns">${open ? `<button class="${i.seen ? "" : "ghost"}" data-bm="${m.id}" data-pd="${esc(i.pd)}" data-act="${i.seen ? "unseen" : "seen"}">${i.seen ? "✓ In bin" : "In bin"}</button>
+        <button class="${i.action === "missing" ? "" : "ghost"}" data-bm="${m.id}" data-pd="${esc(i.pd)}" data-act="${i.action === "missing" ? "unseen" : "missing"}">${i.action === "missing" ? "✓ Can't find" : "Can't find"}</button>
+        <button class="ghost" data-bm="${m.id}" data-pd="${esc(i.pd)}" data-act="goodwill" title="Pull this one too">🟡 Goodwill</button>` : `<span class="muted">${i.action === "missing" ? "❓ Not found" : "✅ In bin"}</span>`}</div></div>`;
     const oRow = (i) => `<div style="font-size:.86rem"><b>${esc(i.pd)}</b> ${esc(i.title)} <span class="muted">· ${esc(i.why || "")}</span></div>`;
     const head = `<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px">
       <div><div class="muted" style="font-size:.86rem">${esc(m.from)} to ${esc(m.to)} · ${it.length} books</div>
@@ -2001,17 +2006,18 @@ function renderBinMove() {
       const r = m.result || {};
       return `<div class="bmmove">${head}<p style="margin:6px 0 0">✅ ${Number(r.kept) || 0} books are now in <b>bin ${Number(m.bin)}</b>, ${Number(r.goodwill) || 0} went to Goodwill and are off every store${Number(r.missing) ? `, ${Number(r.missing)} not found (taken off the stores)` : ""}.${r.problems ? ` <b style="color:var(--red)">Check: ${esc(r.problem_pds || "")}</b>` : ""}</p></div>`;
     }
-    const showK = bm.showKeep[m.id];
+    const showK = bm.showKeep[m.id] !== false;
     return `<div class="bmmove">${head}
       <h3 style="margin:10px 0 4px">🟡 Goodwill · ${gw.length}${gw.length ? ` <span class="muted" style="font-weight:400;font-size:.86rem">(${pulledN} pulled${undecided ? `, ${undecided} to check` : ""})</span>` : ""}</h3>
       ${gw.length ? gw.map(gRow).join("") : `<p class="muted" style="margin:0">None in this range by the Goodwill rule. You can still tap 🟡 Goodwill it on any book below.</p>`}
-      <h3 style="margin:12px 0 4px;cursor:pointer" data-bmk="${m.id}">✅ Keep · ${keep.length} <span class="muted" style="font-weight:400;font-size:.86rem">${showK ? "▾ hide" : "▸ show the list"}</span></h3>
-      ${showK ? keep.map(kRow).join("") : ""}
+      <h3 style="margin:12px 0 4px;cursor:pointer" data-bmk="${m.id}">✅ Keep · ${keep.length} <span class="muted" style="font-weight:400;font-size:.86rem">(${keepDone} checked${keepLeft ? `, ${keepLeft} to go` : " ✓"}) ${showK ? "▾ hide" : "▸ show"}</span></h3>
+      ${showK ? `<p class="muted" style="margin:0 0 4px;font-size:.84rem">Tap <b>In bin</b> as each book goes in the new bin. Missing one? Tap <b>Can't find</b> - it comes off every store.</p>` + keep.map(kRow).join("") +
+        (open && keepLeft ? `<div class="row" style="margin-top:6px"><button class="ghost" id="bmall${m.id}">${bm.arm === "all:" + m.id ? `Tap again - mark all ${keepLeft} in bin` : `✓ Mark the other ${keepLeft} in bin`}</button></div>` : "") : ""}
       ${els.length ? `<h3 style="margin:12px 0 4px">🔵 Somewhere else · ${els.length}</h3>${els.map(oRow).join("")}` : ""}
       ${gone.length ? `<details style="margin-top:10px"><summary><b>⚪ Already sold or gone · ${gone.length}</b> <span class="muted">- if one is in the bin, set it aside and tell Claude</span></summary>${gone.map(oRow).join("")}</details>` : ""}
       ${open ? `<div class="row" style="margin-top:12px"><button id="bmfin${m.id}" ${undecided ? "disabled" : ""}>${bm.arm === "fin:" + m.id ? "Tap again to finish" : "✅ Done - update the app and stores"}</button>
         <button class="ghost" id="bmcan${m.id}">${bm.arm === "can:" + m.id ? "Tap again to cancel" : "Cancel this bin"}</button>
-        ${undecided ? `<span class="muted" style="font-size:.86rem">Tap Pulled, Keep or Can't find on each 🟡 book first.</span>` : ""}</div>` : ""}</div>`;
+        ${undecided ? `<span class="muted" style="font-size:.86rem">${undecided} book${undecided === 1 ? "" : "s"} still to check.</span>` : ""}</div>` : ""}</div>`;
   };
   const active = bm.moves.filter((m) => m.status !== "done"), done = bm.moves.filter((m) => m.status === "done");
   el.innerHTML = `<section class="card" aria-label="Move a bin">
@@ -2025,7 +2031,13 @@ function renderBinMove() {
   const g = $("bmgo"); if (g) g.onclick = bmStart;
   ["bmfrom", "bmto"].forEach((x) => { const i = $(x); if (i) i.onkeydown = (e) => { if (e.key === "Enter") bmStart(); }; });
   el.querySelectorAll("[data-bm]").forEach((b) => b.onclick = () => bmSet(b.dataset.bm, b.dataset.pd, b.dataset.act));
-  el.querySelectorAll("[data-bmk]").forEach((h) => h.onclick = () => { bm.showKeep[h.dataset.bmk] = !bm.showKeep[h.dataset.bmk]; renderBinMove(); });
+  el.querySelectorAll("[data-bmk]").forEach((h) => h.onclick = () => { bm.showKeep[h.dataset.bmk] = bm.showKeep[h.dataset.bmk] === false; renderBinMove(); });
+  bm.moves.forEach((m) => { const a = $("bmall" + m.id); if (a) a.onclick = async () => {
+    const k = "all:" + m.id;
+    if (bm.arm !== k) { bm.arm = k; setTimeout(() => { if (bm.arm === k) { bm.arm = ""; renderBinMove(); } }, 6000); return renderBinMove(); }
+    bm.arm = "";
+    try { const r = await q(`select pipeline.binmove_seen_all(${Number(m.id)}) as r`); const x = r[0] && r[0].r; if (x && x.move) bm.moves = bm.moves.map((y) => y.id === x.move.id ? x.move : y); } catch (e) { showError(e); }
+    renderBinMove(); }; });
   bm.moves.forEach((m) => { const f = $("bmfin" + m.id); if (f) f.onclick = () => bmFinish(m.id, f); const c = $("bmcan" + m.id); if (c) c.onclick = () => bmCancel(m.id); });
 }
 // ---------- ➕ Add copies (Papa Duck 2026-11-22): "I need the ability to grab an old Pd# and add additional quanity" ...
