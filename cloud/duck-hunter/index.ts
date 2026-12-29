@@ -1,3 +1,5 @@
+// v31 (2026-12-28): LOOSE-LEAF is a PASS unless brand new / still sealed in plastic. Papa Duck: "i am not a fan of loose leafe unless brand
+//   new in plastic" (a Vinted Heizer Operations Management 13e loose-leaf in a binder showed BUY at hardcover prices).
 // v30 (2026-12-21): action cover_title - reads the title off a cover photo for the Book Station's label button.
 // v29 (2026-12-21): a BUY on a book guessed from the cover becomes MAYBE (check the edition / ask Claude).
 // v28 (2026-12-21): series tags in (...) ignored in title matching; Keepa's edition field used when the title has none.
@@ -373,8 +375,10 @@ Rules:
 - is_book: false if this is not a book.
 - tgatb: true only if it is The Good and the Beautiful / Jenny Phillips material.
 - custom: true only if a photo shows "Custom Edition", "Custom Publishing", "Compiled by", "Taken from", a college/university course name printed as part of the cover, or an ISBN beginning 0-536 / 978-0-536 (Pearson Custom).
+- loose_leaf: true if a photo shows "Loose-Leaf Edition" / "Loose Leaf Version" / "Binder Ready", or the pages are hole-punched / in a ring binder instead of bound.
+- sealed: true only if the book is visibly still shrink-wrapped / sealed in the publisher's plastic.
 - international: true only if a photo shows "International Edition", "Global Edition", "International Student Edition"/"ISE", an Indian/Asian/Eastern Economy edition, or "Not for sale in the USA" / "Authorized for sale only in".
-Answer ONLY JSON: {"is_book":true,"title":"","author":"","author_from_seller":false,"edition":"","year":"","format":"Paperback | Hardcover | Spiral | Other","isbn_seen":"","isbn_clear":true,"tgatb":false,"international":false,"custom":false,"confidence":"high | medium | low"}`;
+Answer ONLY JSON: {"is_book":true,"title":"","author":"","author_from_seller":false,"edition":"","year":"","format":"Paperback | Hardcover | Spiral | Other","isbn_seen":"","isbn_clear":true,"tgatb":false,"international":false,"custom":false,"loose_leaf":false,"sealed":false,"confidence":"high | medium | low"}`;
   for (let a = 1; a <= 2; a++) {
     const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(45000),
       headers: { "x-api-key": Deno.env.get("ANTHROPIC_API_KEY")!, "anthropic-version": "2023-06-01", "content-type": "application/json" },
@@ -630,6 +634,15 @@ Deno.serve(async (req) => {
       /\bcustom\s+(edition|ed\.|publishing|printing)\b|\bcompiled\s+by\b|\btaken\s+from\b/i.test(customTxt) ||
       /\bcustom\s+(edition|publishing|printing)\b/i.test(descTxt);
     if (customHit && !hard.some((h: string) => /Custom/i.test(h))) hard.unshift("Custom college edition — always a pass (sells for much less than the regular edition)");
+    // v31 (2026-12-28) Papa Duck: "i am not a fan of loose leafe unless brand new in plastic". Loose-leaf (from the cover read, the titles,
+    //   the matched Amazon title or the seller's text) is a PASS unless it is still sealed in plastic (cover read, or the seller says so).
+    const looseTxt = [title, base.ident.title, base.ident.edition, base.ident.format, base.amazon?.title].join(" ");
+    const looseHit = cover?.loose_leaf === true || /\bloose[- ]?leaf\b|\bbinder[- ]ready\b|\b(3|three)[- ]hole[- ]punch/i.test(looseTxt) ||
+      /\bloose[- ]?leaf\b|\bbinder[- ]ready\b/i.test(descTxt);
+    const sealedHit = cover?.sealed === true ||
+      /\b(sealed|shrink[- ]?wrap(ped)?|still in (the )?(plastic|shrink|wrap)|in (the )?original (plastic|shrink[- ]?wrap)|new in (plastic|shrink))\b/i.test(String(title) + " " + descTxt) &&
+      !/\b(unsealed|not sealed|opened|no longer sealed|removed from (the )?(plastic|shrink))\b/i.test(String(title) + " " + descTxt);
+    if (looseHit && !sealedHit && !hard.some((h: string) => /Loose-leaf/i.test(h))) hard.unshift("Loose-leaf — pass unless brand new, sealed in plastic");
     const [mp] = await sql`select value from pipeline.config where key = 'hunter_min_profit'`;
     const minP = Number(mp?.value) || 25;
     let verdict = "PASS", why = "";
