@@ -633,6 +633,7 @@ html.pdc .poolbox, html.pdc .pdconfirmbox { min-width:0 !important; }
     <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">
       <button type="button" id="lblgo" style="min-height:48px;font-weight:800;background:#1f7791;color:#fff;border:0;border-radius:10px;padding:0 14px">🖨️ Next number + print label</button>
       <button type="button" id="lbltest" style="min-height:48px;font-weight:700;border-radius:10px;padding:0 14px">🖨️ Print test label (XXXX)</button>
+      <button type="button" id="lblbypd" style="min-height:48px;font-weight:800;border:3px solid #6b3fa0;color:#6b3fa0;background:#fff;border-radius:10px;padding:0 14px">🖨️ Reprint a label (type the PD #)</button>
     </div>
     <div style="margin-top:8px;padding:6px 8px;border-radius:8px;background:#fff8e1;border:2px dashed #e0b84a;font-weight:700">👉 When the print box opens: click the blue <u>Print using system dialog</u> link (bottom left) → JD-268BT → Print.</div>
     <div id="lblnote" style="margin-top:6px" aria-live="polite"></div>
@@ -2874,6 +2875,22 @@ function printPdLabel(pd, title, bin, test){
   f.onload = () => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch(e){} setTimeout(() => f.remove(), 60000); };
   f.srcdoc = html;
 }
+// v92 (2026-12-28) Papa Duck: "I need to print the sticker" (PD-3435 Hell on Wheels came back from an Amazon return, moved to bin 16)
+//   ... "duck station". Same as the Sorting Helper's reprint: looks up an EXISTING number's title + bin (pipeline.label_lookup,
+//   read-only, never hands out a number - Rule DE) and prints the same label. Works for old books that were never pre-scanned.
+$('lblbypd').addEventListener('click', async () => {
+  const note = $('lblnote'), raw = prompt('Which PD number? (like 3435)');
+  if (raw == null || !raw.trim()) return;
+  note.textContent = 'Looking it up…';
+  try {
+    const r = await dq2('select pipeline.label_lookup(' + sq(raw.trim()) + ') as r');
+    if (!r || !r.ok) throw new Error((r && r.error) || 'not found');
+    const t = prompt('Reprint ' + r.pd + (r.bin ? ' (Bin ' + r.bin + ')' : '') + ' - fix the title on the label if you want, then OK:', r.title || '');
+    if (t == null) { note.textContent = ''; return; }
+    printPdLabel(r.pd, t.trim() || r.title || '', r.bin);
+    note.innerHTML = '<span class="ok">✅ <b>' + lblEsc(r.pd) + '</b> — ' + lblEsc(t.trim() || r.title || '') + (r.bin ? ' · Bin ' + lblEsc(r.bin) : '') + '. Label sent to the print box.</span>';
+  } catch(e){ note.innerHTML = '<span class="err">Could not find that number: ' + lblEsc(e.message || e) + '</span>'; }
+});
 $('lbltest').addEventListener('click', () => { printPdLabel('', '', '', true); $('lblnote').innerHTML = '<span class="ok">Test label sent to the print box — no number used.</span>'; });
 $('lblgo').addEventListener('click', async () => {
   const t = $('lbltitle').value.trim(), note = $('lblnote'), btn = $('lblgo');
