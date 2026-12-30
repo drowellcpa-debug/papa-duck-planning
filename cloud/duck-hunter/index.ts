@@ -1,3 +1,14 @@
+// v32 (2026-12-29): SOLD-OUT reading, from Joey Davenport's "These Books Make Me $100K/Year on Amazon" (Papa Duck: "be sure to add this to
+//   our duck hunter especially about the keepa graph going straight line in 4th qtr amazon is not showing sales on some items?").
+//   (1) A stretch with NO used offers (Keepa USED = -1) is a sell-out, not a flat price: the 2-week chart points now show a gap there instead
+//   of carrying the last price forward (that carry-forward was the "straight line"). (2) Sell-outs of 7+ days are listed; when one hits the
+//   season window and the rank still dropped (sales at new prices), the season price may rise toward 85% of the 3rd-party NEW price
+//   ("come in $10-15 cheaper than new"), still capped at Amazon's own new price. (3) Used sellers now vs the same week last year.
+//   (4) When Keepa has no rank updates for 60+ days the Amazon row says "sales unknown (Keepa not updating)", not "no sales".
+//   Second video ("I Spent $167 on 8 Vinted Books", his Operations Management flip: "Keepa stopped tracking it ... Amazon stopped giving a
+//   sales rank ... but in January multiple sales north of $200"): a rank that went dark is not "no sales" - when Amazon's rank stopped
+//   and the 3-year graph shows 4+ sales in the season, the season row still counts as proven. Also: "never below $X" price floor
+//   (safe buy when the 3-year low is well over cost) and a warning when used sellers jumped vs the same time last year (his one loss).
 // v31 (2026-12-28): LOOSE-LEAF is a PASS unless brand new / still sealed in plastic. Papa Duck: "i am not a fan of loose leafe unless brand
 //   new in plastic" (a Vinted Heizer Operations Management 13e loose-leaf in a binder showed BUY at hardcover prices).
 // v30 (2026-12-21): action cover_title - reads the title off a cover photo for the Book Station's label button.
@@ -109,10 +120,10 @@ function series(csv: any, cents: boolean) {
   let last: number | null = null;
   for (let i = 0; i + 1 < csv.length; i += 2) {
     const tm = csv[i] + KMIN, v = csv[i + 1];
-    if (tm < cut) { if (v > 0) last = v; continue; }
-    if (v > 0) out.push([tm, cents ? v / 100 : v]);
+    if (tm < cut) { last = v; continue; }
+    out.push([tm, v > 0 ? (cents ? v / 100 : v) : null]);   // v32: -1 (none offered / sold out) is a gap, not the old price carried on
   }
-  if (last != null) out.unshift([cut, cents ? last / 100 : last]);
+  if (last != null) out.unshift([cut, last > 0 ? (cents ? last / 100 : last) : null]);
   // 78 points, one every 2 weeks (last value in each)
   const pts: (number | null)[] = [];
   for (let w = 0; w < 78; w++) {
@@ -138,6 +149,15 @@ function rankDropsByMonth(csv: any) {
   }
   return { by, total };
 }
+// v32: days since Amazon/Keepa last gave a sales rank (null = rank is current). Rank going dark = Keepa writes -1 then nothing.
+function rankStaleDays(csv: any) {
+  if (!Array.isArray(csv) || csv.length < 2) return null;
+  const nowM = Date.now() / 60000; let lastPos: number | null = null, endsDark = false;
+  for (let i = 0; i + 1 < csv.length; i += 2) { if (csv[i + 1] > 0) { lastPos = csv[i] + KMIN; endsDark = false; } else endsDark = true; }
+  if (lastPos == null) return null;
+  const d = Math.round((nowM - lastPos) / 1440);
+  return endsDark || d >= 60 ? d : null;
+}
 // v8c (2026-11-19 18:09, "textbooks have a pattern"): the season is picked the way textbooks actually sell - the SAME months every year
 //   (Aug-Sep fall rush, Jan spring rush). Every month is scored by its average high across the 3 years AND the sales in it; the best
 //   month wins, then each year's high is taken from that same window (month before to month after). Also reads the used-seller count
@@ -159,6 +179,30 @@ function soldPoints(rankCsv: any, priceCsv: any, cents: boolean, addShip = 0) {
     prev = v;
   }
   return out;
+}
+// v32: stretches of 7+ days with NO used offer on Amazon (Keepa USED csv[2] = -1) in the last 3 years. For each: its months, the rank
+//   drops inside it (sales happening anyway, at new prices) and the 3rd-party NEW price (csv[1]) and Amazon's own price (csv[0]) then.
+function soldOutGaps(p: any) {
+  const used = p?.csv?.[2];
+  if (!Array.isArray(used) || used.length < 4) return [];
+  const cut = Date.now() / 60000 - 1095 * 1440, nowM = Date.now() / 60000;
+  const pick = (csv: any, a: number, b: number) => { const v: number[] = []; let lastV = -1;
+    if (Array.isArray(csv)) for (let i = 0; i + 1 < csv.length; i += 2) { const tm = csv[i] + KMIN; if (tm <= a) { lastV = csv[i + 1]; continue; } if (tm > b) break; if (csv[i + 1] > 0) v.push(csv[i + 1]); }
+    if (lastV > 0) v.push(lastV); v.sort((x, y) => x - y); return v.length ? v[Math.floor(v.length / 2)] / 100 : null; };
+  const drops = (a: number, b: number) => { let n = 0, prev: number | null = null; const r = p?.csv?.[3];
+    if (Array.isArray(r)) for (let i = 0; i + 1 < r.length; i += 2) { const tm = r[i] + KMIN, v = r[i + 1]; if (!(v > 0)) continue; if (prev != null && tm > a && tm <= b && v <= prev * 0.95) n++; prev = v; }
+    return n; };
+  const out: { from: number; to: number; days: number; months: string[]; sales: number; new3p: number | null; amazon: number | null }[] = [];
+  let start: number | null = null;
+  const close = (end: number) => {
+    if (start == null) return; const a = Math.max(start, cut), b = Math.min(end, nowM);
+    if (b - a >= 7 * 1440) { const ms: string[] = []; for (let t = a; t <= b; t += 10 * 1440) { const m = MONTHS[new Date(t * 60000).getUTCMonth()]; if (!ms.includes(m)) ms.push(m); }
+      out.push({ from: a, to: b, days: Math.round((b - a) / 1440), months: ms, sales: drops(a, b), new3p: pick(p.csv?.[1], a, b), amazon: pick(p.csv?.[0], a, b) }); }
+    start = null; };
+  for (let i = 0; i + 1 < used.length; i += 2) { const tm = used[i] + KMIN, v = used[i + 1];
+    if (v === -1) { if (start == null) start = tm; } else if (start != null) close(tm); }
+  if (start != null) close(nowM);
+  return out.filter((g) => g.to > cut);
 }
 function bucketsByMonth(cutMin: number, n: number) { return Array.from({ length: n }, (_, w) => new Date((cutMin + (w + 1) * 14 * 1440) * 60000).getUTCMonth()); }
 function seasonOf(p: any, price: (number | null)[]) {
@@ -214,8 +258,20 @@ function seasonOf(p: any, price: (number | null)[]) {
   const offV = offS.filter((x): x is number => x != null).sort((x, y) => x - y);
   const sellersUsual = offV.length ? offV[Math.floor(offV.length / 2)] : null;
   const sellersNow = p?.stats?.current?.[12] > 0 ? p.stats.current[12] : null;
+  const sellersLastYear = offS.length >= 52 && offS[offS.length - 27] != null ? offS[offS.length - 27] : null;   // v32: same 2 weeks a year ago
   const lowStock = sellersNow != null && sellersUsual != null && sellersUsual >= 4 && sellersNow <= sellersUsual * 0.5;
   const flood = sellersIn != null && sellersOut != null && sellersOut > 0 && sellersIn >= sellersOut * 1.4 && sellersIn - sellersOut >= 3;
+  // v32: sell-outs. When used copies ran out in the season window and the book still sold (rank drops at new prices), last year's
+  //   buyers paid NEW prices - a used copy priced ~15% under the 3rd-party new price would have sold. Raise the season price toward that.
+  const gaps = soldOutGaps(p), gIn = gaps.filter((g) => g.months.some((m) => win(bestM).map((k) => MONTHS[k]).includes(m)));
+  const gSold = gIn.filter((g) => g.sales >= 1);
+  const newRef = gSold.map((g) => g.new3p ?? g.amazon).filter((x): x is number => x != null && x > 0).sort((a1, b1) => a1 - b1);
+  const soldOutEst = newRef.length ? r2(newRef[Math.floor(newRef.length / 2)] * 0.85) : null;
+  let soldOutLift = false;
+  if (soldOutEst && soldOutEst > high) { high = r2(soldOutEst); soldOutLift = true; }
+  const sold_out = gaps.length ? { stretches: gaps.length, days: gaps.reduce((t, g) => t + g.days, 0), in_season: gIn.length, with_sales: gSold.length,
+    months: [...new Set(gaps.flatMap((g) => g.months))], last: gaps[gaps.length - 1] ? { months: gaps[gaps.length - 1].months, days: gaps[gaps.length - 1].days,
+      ended: new Date(gaps[gaps.length - 1].to * 60000).toISOString().slice(0, 10) } : null, est: soldOutEst, lifted: soldOutLift } : null;
   // Amazon itself selling new caps what a used copy can bring
   const amazonNew = p?.stats?.current?.[0] > 0 ? p.stats.current[0] / 100 : null;
   let capped = false;
@@ -226,7 +282,8 @@ function seasonOf(p: any, price: (number | null)[]) {
   return { high, month: MONTHS[bestM], months_away: months, years: years.map((y) => ({ high: y.high, month: MONTHS[y.month] })),
     falling, in_season_sales: inSeason, sales_3y: d.total, amazon_new: amazonNew, capped, used_offers: offers,
     sold_based: soldBased, sold_in_season: sold.filter((x) => win(bestM).includes(x.m)).length,
-    sellers_in_season: sellersIn, sellers_off_season: sellersOut, flood, list_from: listFrom, sellers_now: sellersNow, sellers_usual: sellersUsual, low_stock: lowStock };
+    sellers_in_season: sellersIn, sellers_off_season: sellersOut, flood, list_from: listFrom, sellers_now: sellersNow, sellers_usual: sellersUsual, low_stock: lowStock,
+    sellers_last_year: sellersLastYear, sold_out, rank_dark_days: rankStaleDays(p.csv?.[3]) };
 }
 
 // ---------- v8b holds: watch the real price weekly, say when to list ----------
@@ -574,20 +631,28 @@ Deno.serve(async (req) => {
       const kNow = p0?.stats?.current?.[21] > 0 ? p0.stats.current[21] / 100 : p0?.stats?.current?.[2] > 0 ? p0.stats.current[2] / 100 + 3.99 : 0;
       const amzNow = amz.used_bb || amz.used_low || r2(kNow) || 0;
       const amzSafe = amzNow && m3 ? Math.min(amzNow, m3.median) : amzNow;
+      const darkDays = p0 ? rankStaleDays(p0.csv?.[3]) : null;   // v32
       if (amzSafe) stores.push({ store: "Amazon", sells: r2(amzSafe), now: amzNow, median3: m3?.median ?? null,
-        selling: drops365 != null ? `${drops365} sales / year` : amz.sales90 != null ? `${amz.sales90} / 90 days` : "no sales data",
+        selling: (drops365 != null ? `${drops365} sales / year` : amz.sales90 != null ? `${amz.sales90} / 90 days` : "no sales data")
+          + (darkDays != null ? ` · Amazon stopped showing a sales rank ${darkDays} days ago - recent sales unknown, not zero` : ""),
         proven: drops365 != null ? drops365 >= 4 : (amz.sales90 || 0) >= 3 });
       // v8: the season-high row (only when the graph proves it sells in that season)
       const sea = seasonOf(p0, priceSeries);
       // v8f (18:17, his screenshot: "season high $108.87, 0 sales around Mar" shown as Best profit $55.67): the season row only shows
       //   when the book really sells in that season - a season price nobody paid is not a price
-      const sellsIn = !!sea && sea.in_season_sales >= 2 && (drops365 == null || drops365 >= 4);
+      // v32: when Amazon's rank went dark, the last 12 months undercount - trust 4+ season sales across the 3 years instead
+      const sellsIn = !!sea && sea.in_season_sales >= 2 && (drops365 == null || drops365 >= 4 || (darkDays != null && sea.in_season_sales >= 4));
       if (sea && sellsIn && sea.high > (amzSafe || 0) + 0.5) {
         stores.push({ store: `Amazon · season ${sea.sold_based ? "sold price" : "high"} (${sea.month})`, sells: sea.high, season: sea,
           selling: `${sea.in_season_sales} sales around ${sea.month} in 3 yrs` + (sea.months_away ? ` · hold ~${sea.months_away} mo` : " · in season now")
             + (sea.falling ? " · highs falling, using latest year" : "") + (sea.capped ? " · capped at Amazon's own price" : "")
             + (sea.flood ? ` · sellers pile in at the peak (${sea.sellers_off_season}→${sea.sellers_in_season}) - list in ${sea.list_from}` : "")
-            + (sea.low_stock ? ` · only ${sea.sellers_now} sellers now (usually ${sea.sellers_usual}) - price likely to rise` : ""),
+            + (sea.low_stock ? ` · only ${sea.sellers_now} sellers now (usually ${sea.sellers_usual}) - price likely to rise` : "")
+            + (sea.sold_out && sea.sold_out.with_sales ? ` · 🔥 SOLD OUT on Amazon in season ${sea.sold_out.with_sales}x (no used copies, still selling at new prices)`
+                + (sea.sold_out.lifted ? ` - season price set near new ($${sea.sold_out.est?.toFixed(2)})` : "") : "")
+            + (sea.sellers_now != null && sea.sellers_last_year != null && sea.sellers_now >= sea.sellers_last_year * 1.5 && sea.sellers_now - sea.sellers_last_year >= 4
+                ? ` · ⚠️ ${sea.sellers_now} used sellers now vs ${sea.sellers_last_year} this time last year - price may not climb` : "")
+            + (darkDays != null ? ` · rank went dark ${darkDays} days ago - using older seasons` : ""),
           proven: sellsIn });
       }
       if (abe.n > 0) stores.push({ store: "AbeBooks", sells: abe.avg, selling: `${abe.n} ${abe.n === 1 ? "copy" : "copies"} listed`, proven: false });
@@ -662,6 +727,10 @@ Deno.serve(async (req) => {
     }
     const amzRow = stores.find((s: any) => s.store === "Amazon");
     if (amzRow && amzRow.now && amzRow.median3 && amzRow.now > amzRow.median3 * 1.3) amzRow.note = `today $${amzRow.now.toFixed(2)} is high: 3-year middle is $${amzRow.median3.toFixed(2)}`;
+    // v32 (video: "the lowest price has never been below $50 ... a safer flip"): the 3-year LOW is the floor - when it is well over his cost
+    //   the money is protected even if the book is slow
+    const low3 = base.chart?.m3?.low;
+    if (amzRow && low3 && cost > 0 && low3 >= cost * 2 && low3 - cost >= 10) amzRow.note = (amzRow.note ? amzRow.note + " · " : "") + `🛡️ never below $${low3.toFixed(2)} on Amazon in 3 years - safe floor`;
     // v20 (2026-11-28, Papa Duck "is there a way the duck hunter could give me a more realistic profit?" / "yes that is super"):
     //   three profits under the BUY/PASS line. BUY/PASS itself is NOT changed.
     //   🛡️ Safe = sell today (best proven eBay/Amazon price now; AbeBooks asking prices don't count)
