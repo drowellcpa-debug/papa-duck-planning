@@ -9,6 +9,7 @@
 //   sales rank ... but in January multiple sales north of $200"): a rank that went dark is not "no sales" - when Amazon's rank stopped
 //   and the 3-year graph shows 4+ sales in the season, the season row still counts as proven. Also: "never below $X" price floor
 //   (safe buy when the 3-year low is well over cost) and a warning when used sellers jumped vs the same time last year (his one loss).
+// v32b: "it has to look at the 3 year trend" - Amazon row from 3-year SOLD prices when there is no used copy today or the rank went dark.
 // v31 (2026-12-28): LOOSE-LEAF is a PASS unless brand new / still sealed in plastic. Papa Duck: "i am not a fan of loose leafe unless brand
 //   new in plastic" (a Vinted Heizer Operations Management 13e loose-leaf in a binder showed BUY at hardcover prices).
 // v30 (2026-12-21): action cover_title - reads the title off a cover photo for the Book Station's label button.
@@ -610,7 +611,7 @@ Deno.serve(async (req) => {
     let base: any = null;
     if (isbn) {
       const [c] = await sql`select result from hunter.checks where isbn = ${isbn} and at > now() - interval '6 hours' and result ? 'stores' order by at desc limit 1`;
-      if (c && c.result?.v === 7) base = c.result;
+      if (c && c.result?.v === 8) base = c.result;   // v32: 8 = sold-out / 3-year reading
     }
     if (!base) {
       const [sc, kp2] = await Promise.all([
@@ -656,6 +657,31 @@ Deno.serve(async (req) => {
           proven: sellsIn });
       }
       if (abe.n > 0) stores.push({ store: "AbeBooks", sells: abe.avg, selling: `${abe.n} ${abe.n === 1 ? "copy" : "copies"} listed`, proven: false });
+      // v32b (Papa Duck 12/29 "it has to look at the 3 year trend", RTI Model: no used copy on Amazon today + rank gone dark = "No proof it
+      //   sells" although the 3-year graph shows sales): when Amazon has no used price today or its rank went dark, add an Amazon row from
+      //   what it actually SOLD for across the 3 years (used price at each rank drop). Counts as proof only with 4+ sales, the latest within
+      //   18 months, and a price that is believable (capped at the new price; not more than 2.5x eBay/AbeBooks - sold-out listings are
+      //   often parked at silly prices like $260-$2,000).
+      if (p0 && (!amzSafe || darkDays != null)) {
+        const uc = Array.isArray(p0.csv?.[21]) && p0.csv[21].length > 2 ? p0.csv[21] : p0.csv?.[2];
+        const sp = soldPoints(p0.csv?.[3], uc, true, uc === p0.csv?.[21] ? 0 : 3.99);
+        if (sp.length) {
+          const vs = sp.map((x) => x.v).sort((a1, b1) => a1 - b1), med = vs[Math.floor(vs.length / 2)];
+          const newNow = [p0.stats?.current?.[1], p0.stats?.current?.[0]].filter((x: any) => x > 0).map((x: number) => x / 100);
+          const capNew = newNow.length ? Math.min(...newNow) : null;
+          const others = stores.filter((x: any) => x.store === "eBay" || x.store === "AbeBooks").map((x: any) => x.sells).filter((x: number) => x > 0);
+          const ref = others.length ? Math.max(...others) : null;
+          const sells = r2(capNew ? Math.min(med, capNew) : med);
+          const lastSale = Math.max(...sp.map((x) => x.t)), monthsAgo = Math.round((Date.now() / 60000 - lastSale) / 1440 / 30);
+          const silly = ref != null && sells > ref * 2.5;
+          const proven3 = sp.length >= 4 && monthsAgo <= 18 && !silly;
+          stores.push({ store: "Amazon · 3-yr sold", sells: silly && ref ? r2(ref) : sells,
+            selling: `${sp.length} sales in 3 yrs · last ~${monthsAgo} mo ago` + (!amzSafe ? " · no used copy on Amazon now (sold out)" : "")
+              + (darkDays != null ? ` · rank dark ${darkDays} days` : "") + (silly ? ` · Amazon prices look parked ($${sells.toFixed(2)}) - using $${ref!.toFixed(2)}` : "")
+              + (sp.length < 4 ? " · too few sales to prove" : monthsAgo > 18 ? " · no sale in 18+ months" : ""),
+            proven: proven3 });
+        }
+      }
       const p = kp2 || null;
       base = {
         ident: { title: id.title || idTitle, author: id.author || idAuthor, isbn: isbn || digits(id.isbn), format: id.format || cover?.format || "", publisher: id.publisher || "",
@@ -663,7 +689,7 @@ Deno.serve(async (req) => {
         stores, scout_verdict: sc.verdict, scout_reason: sc.reason, hard: sc.hard || [], flags: (sc.flags || []).slice(0, 6), family: sc.family || "",
         amazon: { asin: p?.asin || sc.amazon?.asin || "", rank: amz.rank || null, sales90: amz.sales90 ?? null, offers: p?.stats?.current?.[12] > 0 ? p.stats.current[12] : null,
                   title: p?.title || "", image: p?.images?.[0]?.l ? "https://m.media-amazon.com/images/I/" + p.images[0].l : p?.imagesCSV ? "https://m.media-amazon.com/images/I/" + String(p.imagesCSV).split(",")[0] : "" },
-        chart: p ? { price: priceSeries, rank: series(p.csv?.[3], false), years: 3, m3, season: sea } : null, v: 7,
+        chart: p ? { price: priceSeries, rank: series(p.csv?.[3], false), years: 3, m3, season: sea } : null, v: 8,
       };
       const asin = base.amazon.asin || isbn13to10(isbn);
       const [h] = await sql`select hunter.history(${isbn || null}, ${asin || null}) as h`;
