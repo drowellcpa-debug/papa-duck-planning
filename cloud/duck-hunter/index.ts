@@ -9,6 +9,7 @@
 //   sales rank ... but in January multiple sales north of $200"): a rank that went dark is not "no sales" - when Amazon's rank stopped
 //   and the 3-year graph shows 4+ sales in the season, the season row still counts as proven. Also: "never below $X" price floor
 //   (safe buy when the 3-year low is well over cost) and a warning when used sellers jumped vs the same time last year (his one loss).
+// v32c: an ISBN that maps to several Amazon products now picks the real ISBN-10 one (most rank history), not a stray duplicate.
 // v32b: "it has to look at the 3 year trend" - Amazon row from 3-year SOLD prices when there is no used copy today or the rank went dark.
 // v31 (2026-12-28): LOOSE-LEAF is a PASS unless brand new / still sealed in plastic. Papa Duck: "i am not a fan of loose leafe unless brand
 //   new in plastic" (a Vinted Heizer Operations Management 13e loose-leaf in a binder showed BUY at hardcover prices).
@@ -106,7 +107,22 @@ async function keepa(key: string, q: { code?: string; term?: string }) {
     ? `https://api.keepa.com/product?key=${encodeURIComponent(key)}&domain=1&code=${q.code}&stats=365&history=1&days=1095`
     : `https://api.keepa.com/search?key=${encodeURIComponent(key)}&domain=1&type=product&term=${encodeURIComponent(q.term || "")}&page=0&stats=365&history=1&days=1095`;
   const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 15000);
-  try { const r = await fetch(u, { signal: ctl.signal }); const j = await r.json(); return (j.products || [])[0] || null; }
+  try {
+    const r = await fetch(u, { signal: ctl.signal }); const j = await r.json(); const ps: any[] = j.products || [];
+    if (!q.code) return ps[0] || null;
+    // v32c (RTI Model 9781412962957 matched B01K9SEER2, a stray listing with no sales rank in 3 years, while the real book is
+    //   1412962951): an ISBN can map to several Amazon products - take the ISBN-10 one, else the one with the most rank history,
+    //   and look the ISBN-10 up directly when Keepa didn't return it.
+    const i10 = isbn13to10(q.code);
+    const pts = (p: any) => (Array.isArray(p?.csv?.[3]) ? p.csv[3].length : 0);
+    let best = ps.find((p) => i10 && p.asin === i10) || [...ps].sort((x, y) => pts(y) - pts(x))[0] || null;
+    if (i10 && (!best || best.asin !== i10)) {
+      const r2x = await fetch(`https://api.keepa.com/product?key=${encodeURIComponent(key)}&domain=1&asin=${i10}&stats=365&history=1&days=1095`, { signal: ctl.signal }).catch(() => null);
+      const j2 = r2x ? await r2x.json().catch(() => ({})) : {}; const p2 = (j2.products || [])[0];
+      if (p2 && (pts(p2) > pts(best) || !best)) best = p2;
+    }
+    return best;
+  }
   catch (_) { return null; } finally { clearTimeout(t); }
 }
 const KMIN = 21564000;   // Keepa minutes -> unix minutes
