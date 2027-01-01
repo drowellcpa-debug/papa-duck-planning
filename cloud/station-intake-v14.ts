@@ -133,6 +133,7 @@ async function photoB64(u: string): Promise<string | null> {
 
 async function cloudRead(urls: string[], model: string): Promise<{ raw: string; data: any }> {
   const content: any[] = [];
+  const t0 = Date.now();
   const list = urls.slice(0, MAX_READ_PHOTOS);   // v12: was 16 - the copyright page is often one of the last photos
   for (let i = 0; i < list.length; i++) {
     const d = await photoB64(list[i]);
@@ -140,6 +141,7 @@ async function cloudRead(urls: string[], model: string): Promise<{ raw: string; 
     content.push({ type: "text", text: `Photo ${i + 1}` });
     content.push({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: d } });
   }
+  console.log(`cloudRead: ${list.length} photos loaded in ${Date.now() - t0} ms (wsrvDown=${wsrvDown})`);
   if (content.length < 2) throw new Error("couldn't load the photos back from storage");
   content.push({ type: "text", text: ID_PROMPT });
   let last = "";
@@ -147,8 +149,9 @@ async function cloudRead(urls: string[], model: string): Promise<{ raw: string; 
     try {
       const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST",
         headers: { "x-api-key": Deno.env.get("ANTHROPIC_API_KEY")!, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-        body: JSON.stringify({ model, max_tokens: 2500, messages: [{ role: "user", content }] }), signal: AbortSignal.timeout(110000) });
+        body: JSON.stringify({ model, max_tokens: 2500, messages: [{ role: "user", content }] }), signal: AbortSignal.timeout(100000) });
       const j = await r.json().catch(() => ({}));
+      console.log(`cloudRead: Claude answered ${r.status} after ${Date.now() - t0} ms (try ${a})`);
       if (r.ok) {
         const raw = (j.content || []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("\n").trim();
         const clean = raw.replace(/```json|```/g, "").trim();
@@ -161,7 +164,7 @@ async function cloudRead(urls: string[], model: string): Promise<{ raw: string; 
         last = `${r.status} ${(j.error && j.error.message) || ""}`.slice(0, 200);
         if (!(r.status === 429 || r.status >= 500)) break;
       }
-    } catch (e) { last = String((e as Error).message || e).slice(0, 200); }
+    } catch (e) { last = String((e as Error).message || e).slice(0, 200); console.log(`cloudRead: try ${a} failed after ${Date.now() - t0} ms: ${last}`); if (/abort|timed? ?out/i.test(last)) break; }
     await sleep(4000 * a);
   }
   throw new Error("cloud reading failed: " + last);
