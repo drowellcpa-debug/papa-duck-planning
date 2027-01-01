@@ -330,12 +330,14 @@ Deno.serve(async (req) => {
             where j2.channel = 'abe' and j2.data_state = 'sent' and (i2.state = 'queued' or (i2.state = 'working' and i2.claimed_at < now() - interval '4 minutes'))
             order by i2.job_id, i2.seq limit 1 for update of i2 skip locked) returning i.*`)[0];
       let f: FTPS | null = null, inSession = 0;
+      let wsrvDown = false;   // 2027-01-01: wsrv.nl hung - after one miss in this run, every photo goes straight to the original
       const fetchPhoto = async (u: string) => {
         // AbeBooks shows photos small: a 1600 px copy (far fewer bytes) - v5: from wsrv.nl, not Supabase image transformations; fall back to the original
-        try {
-          const r0 = await fetch("https://wsrv.nl/?url=" + encodeURIComponent(u) + "&w=1600&fit=inside&q=80&output=jpg", { signal: AbortSignal.timeout(30000) });
+        if (!wsrvDown) try {
+          const r0 = await fetch("https://wsrv.nl/?url=" + encodeURIComponent(u) + "&w=1600&fit=inside&q=80&output=jpg", { signal: AbortSignal.timeout(8000) });
           if (r0.ok && (r0.headers.get("content-type") || "").includes("image")) { const b0 = new Uint8Array(await r0.arrayBuffer()); if (b0.length > 4000) return b0; }
-        } catch (_) { /* else: the original */ }
+          wsrvDown = true;
+        } catch (_) { wsrvDown = true; /* else: the original */ }
         const r = await getPhoto(u); const b = r.bytes;
         if (!r.ok || b.length < 4000) throw new Error(`photo not reachable (${r.status}, ${b.length} bytes)`);
         return b;
