@@ -1,4 +1,4 @@
-// Papa Duck — Edge Function "audience-check" v3 (v1 2026-10-07 22:05; v2 2026-10-31; v3 2026-11-13).
+// Papa Duck — Edge Function "audience-check" v4 (v1 2026-10-07 22:05; v2 2026-10-31; v3 2026-11-13).
 // Papa Duck: "also nudity or things that would not fly with my audience of family friendly content?" ... "yes please add it very
 // important and flag any in the book station right now". Standing Rule #6: a FLAG, not an auto-reject - he decides.
 // Every draft gets ident.audience = {ok, level, note, title, checked_at}. A flagged book cannot be Sent (or go to FBA)
@@ -9,6 +9,9 @@
 //   flagged. Serious history, classics, school reading, political/economic history from any viewpoint, mild humor and ordinary
 //   biographies are fine. Rule of thumb: would a homeschool parent reasonably assign or shelve this for a high schooler?
 //   "caution" (unsure) no longer blocks - only a real "flag" needs his OK.
+// v4 (2026-12-31, his ask: "should flag and describe on the front of the listing and inside where the warning is"):
+//   a flag never comes back without a reason, and when a re-check clears an earlier flag the earlier reason is kept as
+//   audience.prev {note, level, checked_at, title} so Drafts can still show WHAT he was warned about and OK'd.
 // Cron pd-audience-check every minute (only when a draft has no check yet, or its title changed). Body {all:true} = recheck every open draft.
 import postgres from "npm:postgres@3.4.4";
 
@@ -82,8 +85,12 @@ Deno.serve(async (req) => {
       }
       // v3: only a real flag blocks; an unsure "caution" does not
       const ok = !(out.ok === false && out.level !== "ok" && out.level !== "caution");
-      const aud = { ok, level: ok ? "ok" : "flag", note: String(out.note || "").slice(0, 300),
+      const note = String(out.note || "").trim().slice(0, 300) || (ok ? "No concerns." : "No reason came back - look at the book and decide.");
+      const aud: any = { ok, level: ok ? "ok" : "flag", note,
         title: i.title || "", checked_at: new Date().toISOString(), photos: content.length - 1 };
+      const old = i.audience || null;
+      if (old && old.ok === false) aud.prev = { note: old.note || "", level: old.level || "flag", checked_at: old.checked_at || null, title: old.title || "" };
+      else if (old && old.prev) aud.prev = old.prev;
       await sql`update pipeline.drafts set ident = jsonb_set(coalesce(ident, '{}'::jsonb), '{audience}', ${sql.json(aud as any)}::jsonb) where id = ${d.id}`;
       done.push({ id: d.id, pd: d.pd, title: i.title, ...aud });
     }

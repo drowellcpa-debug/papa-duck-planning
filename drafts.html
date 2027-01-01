@@ -357,6 +357,7 @@ body.nobar .wrap{padding-bottom:40px}
 .gwpanel{position:fixed;right:12px;top:12px;bottom:12px;width:min(380px,calc(100vw - 24px));z-index:10;background:var(--surface);border:3px solid var(--ok);border-radius:12px;padding:14px;overflow:auto;box-shadow:0 8px 24px rgba(0,0,0,.2);display:grid;align-content:start;gap:10px}
 .gwpanel[hidden]{display:none}
 .gwpanel .gwi{border-top:1px solid var(--line);padding-top:8px;display:grid;gap:6px}
+.chip.audok{background:var(--sunk);color:var(--muted);border:1px solid var(--line)}
 .chip.audwhy{max-width:360px;white-space:normal;text-align:left;line-height:1.25;border-radius:10px}
 /* v62e (Papa Duck 2026-11-11): "have the bar graph moving or the rocket ship moving so I know it is still working and then a graphic blasting off" */
 #lpanim{position:fixed;inset:0;z-index:999;display:none;place-items:center;background:rgba(10,20,14,.55)}
@@ -759,12 +760,35 @@ function audChip(d){
   const short = n.length > 70 ? n.slice(0, 68).replace(/\s+\S*$/, "") + "…" : n;
   return '<span class="chip aud audwhy" title="' + esc(n) + '">⚠️ ' + esc(short || "Family check") + "</span>";
 }
+/* v63 (2026-12-31, his ask: "should flag and describe on the front of the listing and inside where the warning is"):
+   once he has said OK to list - or a re-check cleared an earlier flag - the card still says WHAT the concern was. */
+const AUD_NONOTE = "No reason was saved — look at the book and decide.";
+function audOkd(d){ return ((d.answers || {}).audience_ok || "") === "yes"; }
+function audWhy(d){
+  const a = audOf(d);
+  if (a && a.ok === false) return { note: String(a.note || "").trim(), level: a.level, cleared: false };
+  if (a && a.prev) return { note: String(a.prev.note || "").trim(), level: a.prev.level, cleared: true };
+  if (audOkd(d)) return { note: "", level: "flag", cleared: !!(a && a.ok) };
+  return null;
+}
+function audOkChip(d){
+  if (audNeedsOk(d)) return "";
+  const w = audWhy(d); if (!w) return "";
+  const n = w.note.replace(/\s+/g, " ");
+  const short = n.length > 60 ? n.slice(0, 58).replace(/\s+\S*$/, "") + "…" : n;
+  return '<span class="chip audok audwhy" title="' + esc(n || AUD_NONOTE) + '">✓ OK\'d · ⚠️ ' + esc(short || "family flag (no reason saved)") + "</span>";
+}
 function audHtml(d, locked){
   const a = audOf(d);
   if (!a) return '<div class="audbox wait">⏳ Family-friendly check is running — about a minute.</div>';
-  if (a.ok) return '<div class="audbox pass">✓ Family-friendly check: no concerns.</div>';
-  const okd = ((d.answers || {}).audience_ok || "") === "yes";
-  return '<div class="audbox ' + (okd ? "okd" : "flag") + '"><div><b>⚠️ Family-friendly check' + (a.level === "caution" ? " (caution)" : "") + ':</b> ' + esc(a.note || "") + "</div>" +
+  const okd = audOkd(d);
+  if (a.ok) {
+    const w = audWhy(d);
+    if (!w) return '<div class="audbox pass">✓ Family-friendly check: no concerns.</div>';
+    return '<div class="audbox okd"><div><b>⚠️ Family-friendly check — earlier flag:</b> ' + esc(w.note || AUD_NONOTE) + "</div><div>" +
+      (okd ? "You said <b>OK to list</b>. " : "") + "A later re-check found no concerns, so nothing is holding it.</div></div>";
+  }
+  return '<div class="audbox ' + (okd ? "okd" : "flag") + '"><div><b>⚠️ Family-friendly check' + (a.level === "caution" ? " (caution)" : "") + ':</b> ' + esc(a.note || AUD_NONOTE) + "</div>" +
     (okd ? '<div>You said <b>OK to list</b>.' + (locked ? "" : ' <button class="btn small" type="button" id="audundo">Undo</button>') + "</div>"
          : (locked ? "" : '<div class="actions"><button class="btn primary" type="button" id="audok">OK to list</button><button class="btn danger notlist" type="button" data-not="dont_list">Don\'t list</button></div>')) + "</div>";
 }
@@ -1129,7 +1153,7 @@ function rowHtml(d){
   else if (d.status === "processing") chips += '<span class="chip">Working…</span>';
   else if (d.status === "dont_list") chips += '<span class="chip bad">' + esc(NOT_LISTING[d.channel] || "Don't list") + "</span>";
   else if (d.status === "fba") { const it = fbaOf(d); chips += '<span class="chip fba">📦 FBA' + (it ? " · box " + it.box : "") + "</span>" + (d.pd ? '<span class="chip ok">' + esc(d.pd) + "</span>" : ""); }
-  else if (d.status === "sent") chips += (audNeedsOk(d) ? audChip(d) : "") + (priceOf(d) != null ? '<span class="chip price">' + usd(priceOf(d)) + "</span>" : "") + etsyChip(d) + amzChip(d) + '<span class="chip ok">✅ Done · ' + esc(d.pd || "Sent") + "</span>" + (d.channel !== "both" ? '<span class="chip">' + esc(chanName(d.channel)) + "</span>" : "") + (d.source === "station" ? '<span class="chip">Book Station</span>' : "");
+  else if (d.status === "sent") chips += (audNeedsOk(d) ? audChip(d) : audOkChip(d)) + (priceOf(d) != null ? '<span class="chip price">' + usd(priceOf(d)) + "</span>" : "") + etsyChip(d) + amzChip(d) + '<span class="chip ok">✅ Done · ' + esc(d.pd || "Sent") + "</span>" + (d.channel !== "both" ? '<span class="chip">' + esc(chanName(d.channel)) + "</span>" : "") + (d.source === "station" ? '<span class="chip">Book Station</span>' : "");
   else {
     if (id.grade) chips += '<span class="chip grade">' + esc(id.grade) + "</span>";
     const pr = priceOf(d);
@@ -1146,7 +1170,7 @@ function rowHtml(d){
     else chips += pr != null ? '<span class="chip price">' + usd(pr) + (qtyOf(d) > 1 ? " ×" + qtyOf(d) : "") + "</span>" : '<span class="chip price wait">pricing…</span>';
     chips += etsyChip(d) + amzChip(d);
     { const ff = fbaFit(d); if (ff && ff.level === "good") chips += '<span class="chip fbagood" title="' + esc(ff.why) + '">📦 FBA good fit</span>'; }
-    if (audNeedsOk(d)) chips += audChip(d);
+    chips += audNeedsOk(d) ? audChip(d) : audOkChip(d);
     if (merged(d).channel !== "both") chips += '<span class="chip">' + esc(chanName(merged(d).channel)) + "</span>";
     chips += nq ? '<span class="chip q">' + nq + " question" + (nq === 1 ? "" : "s") + "</span>" : (miss.length || d.price_stale ? "" : '<span class="chip ok">✅ Ready — tap Send</span>');
   }
@@ -1247,7 +1271,7 @@ function renderDetail(d){
   // 2026-10-17 Papa Duck: "move the final ok to list to the bottom ... so that I click on it before I type in the number for the second time"
   const audLow = d.status === "drafted" && !!audOf(d) && !audOf(d).ok;
   // v46 (2026-10-24, his ask: "can what the issue be put right at the top when I click in the book"): the reason shows here, not only at the bottom
-  if (audLow) h += '<div class="audbox ' + (audNeedsOk(d) ? "flag" : "okd") + '"><div><b>⚠️ Family-friendly check' + (audOf(d).level === "caution" ? " (caution)" : "") + ':</b> ' + esc(audOf(d).note || "a possible concern was found.") + "</div><div>" + (audNeedsOk(d) ? "Your <b>OK to list</b> is at the bottom, just above where you type the PD number again." : "You said OK to list (details at the bottom).") + "</div></div>";
+  if (audLow) h += '<div class="audbox ' + (audNeedsOk(d) ? "flag" : "okd") + '"><div><b>⚠️ Family-friendly check' + (audOf(d).level === "caution" ? " (caution)" : "") + ':</b> ' + esc(audOf(d).note || AUD_NONOTE) + "</div><div>" + (audNeedsOk(d) ? "Your <b>OK to list</b> is at the bottom, just above where you type the PD number again." : "You said OK to list (details at the bottom).") + "</div></div>";
   else if (d.status === "drafted" || d.status === "sent" || audNeedsOk(d)) h += audHtml(d, !!d.built_at || d.status === "fba" || d.status === "dont_list");
   (d.flags || []).filter((f) => !/^DO NOT LIST/i.test(f)).forEach((f) => { h += '<div class="notice warn">' + esc(f) + "</div>"; });
   if (d.status === "failed") h += '<div class="notice bad"><b>This one didn\'t finish.</b> ' + esc(d.error || "") + " The cloud tries again automatically (up to 3 times).</div>";
