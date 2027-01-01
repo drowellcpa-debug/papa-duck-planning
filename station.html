@@ -585,7 +585,9 @@ html.pdc .poolbox, html.pdc .pdconfirmbox { min-width:0 !important; }
 </head>
 <body>
 <div id="gwbar" style="display:none;position:sticky;top:0;z-index:999;background:#c0392b;color:#fff;padding:10px 14px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.3)"></div>
-<h1>🦆 Papa Duck Book Station v92 ⚡ Direct</h1>
+<h1>🦆 Papa Duck Book Station v93 ⚡ Direct</h1>
+<!-- v93 (2027-01-01) Papa Duck: "can we take away the questions, is this my book, after I type in the pd#?" - the pre-scan box no longer asks;
+     it just shows what the sticker was pre-scanned as. Fix-title / reprint moved behind a small tap. -->
 <!-- v92 (2026-12-27): the "skip it with Goodwill" hint is hidden when the book is already tossed / sent to Goodwill. -->
 <!-- v91 (2026-12-27): "show finished bins" toggle next to the bin dropdown, to add more books to a finished bin. -->
 <!-- v90 (2026-12-26): typing a pre-scanned PD number shows the scanner price + call (List / Goodwill) and reason. -->
@@ -2772,10 +2774,10 @@ function prescanShow(){
         '🏷️ <b>' + r.pd + '</b> was pre-scanned as:<div style="font-weight:800;font-size:1.05em;margin:2px 0">' + qcEsc(r.title || '(no title)') + '</div>' +
         prescanPriceLine(r) +
         (r.bin ? 'Bin ' + r.bin + ' · ' : '') + (pile && pile !== 'LIST' ? '<b style="color:var(--err)">sorted to ' + qcEsc(pile) + '</b> · ' : '') +
-        '<b>Is this the book in your hand?</b> If not, the tag may have fallen off another book.' +
-        '<div style="margin-top:6px"><label style="font-size:.9em">Title on the label (fix it if the scanner picked the wrong one):</label>' +
+        '<details style="margin-top:4px"><summary style="cursor:pointer;font-size:.9em;color:#1f7791">🖨️ Fix the title / reprint this label</summary>' +
+        '<div style="margin-top:4px"><label style="font-size:.9em">Title on the label (fix it if the scanner picked the wrong one):</label>' +
         '<input id="lbltitlefix" style="width:100%;box-sizing:border-box;font-size:1em;padding:6px;margin:3px 0;border:1px solid #9bb;border-radius:6px">' +
-        '<button type="button" id="lblreprint" style="min-height:36px;font-weight:700;border-radius:8px">🖨️ Reprint this label</button> <span id="lblfixnote" class="muted" style="font-size:.9em"></span></div>' +
+        '<button type="button" id="lblreprint" style="min-height:36px;font-weight:700;border-radius:8px">🖨️ Reprint this label</button> <span id="lblfixnote" class="muted" style="font-size:.9em"></span></div></details>' +
         notListRow(r, pile) + '</div>';
       wireNotList(r, d);
       // v80 (2026-12-16) Papa Duck: "the scanner has picked the wrong book title and i need to print the corrected ticket title" /
