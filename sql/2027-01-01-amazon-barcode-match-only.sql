@@ -1,0 +1,11 @@
+-- 2027-01-01 Papa Duck: Amazon only on a BARCODE match, never a title-only match.
+-- Why: PD-6609 "The American Annual" (2007, ISBN 978-0-545-00678-5) was matched by title to ASIN 1737717565
+-- "American Furniture 2025-2026" and sold as the wrong product (order 111-0898912-6577803, cancelled "no inventory").
+-- Changes:
+--  * pipeline.drafts_vinted_amazon_on(): a title-only match never switches amazon_on on, and forces it off if set.
+--  * pipeline.launch_amz_will(d): requires amazon->>'matched_by' <> 'title match'.
+--  * 17 title-match / no-barcode listings deleted from Amazon via amazon-delete (PD-6609, 6611, 6595, 7069, 7081, 6335,
+--    6362, 3281, 3532, 6093, 6648, 6369, 3171, 3179, 3253, 5057, 5059); amazon_on=false on all.
+--  * Unbuilt PD-7601 and PD-7190 (title match) switched off.
+--  * PD-6609 relisted (relist_return, bin 42), amazon off_reason set so it stays off Amazon.
+-- The live function bodies were applied with execute_sql on 2027-01-01; see pg_get_functiondef for the exact text.
