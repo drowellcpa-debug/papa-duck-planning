@@ -1,0 +1,3 @@
+-- 2027-01-01 Papa Duck: "if I am trying to locate a book, could you give me the bins it could be in based on the scan date"
+-- pipeline.also_bins(pd): other real bins (< 900) used the same Pacific day the book was scanned.
+-- pipeline.to_ship() items now carry 'also' (null for FBA); Launch Pad To ship shows "also check: bin X, Y".
