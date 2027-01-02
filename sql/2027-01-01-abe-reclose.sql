@@ -1,0 +1,3 @@
+-- 2027-01-01: L118 AbeBooks File 1 (job 348) showed "Not closed, 9 of 9" for hours although all 9 books' photos were sent
+-- (the close check ran at 00:47 before the photos finished; nothing re-checked it). Job 348 closed by hand.
+-- pipeline.abe_reclose(): closes an abe job (data file sent) once every book shows "photos N/N sent". Cron pd-abe-reclose every 5 min.
