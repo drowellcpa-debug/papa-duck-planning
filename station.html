@@ -585,7 +585,8 @@ html.pdc .poolbox, html.pdc .pdconfirmbox { min-width:0 !important; }
 </head>
 <body>
 <div id="gwbar" style="display:none;position:sticky;top:0;z-index:999;background:#c0392b;color:#fff;padding:10px 14px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.3)"></div>
-<h1>🦆 Papa Duck Book Station v93b ⚡ Direct</h1>
+<h1>🦆 Papa Duck Book Station v94 ⚡ Direct</h1>
+<!-- v94 (2027-01-01) "can the Bin number also stand out": big red-bordered BIN box under the sticker number. -->
 <!-- v93b (2027-01-01) "still showing up": the big-jump "Typo? Yes, my sticker really is..." question is skipped when the sticker was pre-scanned (a real printed label). -->
 <!-- v93 (2027-01-01) Papa Duck: "can we take away the questions, is this my book, after I type in the pd#?" - the pre-scan box no longer asks;
      it just shows what the sticker was pre-scanned as. Fix-title / reprint moved behind a small tap. -->
@@ -4649,8 +4650,13 @@ const QC_SORT = 901;
 const qcHold = (b) => Number(b) >= 900;
 const qcBinName = (b) => Number(b) === QC_OFFICE ? '🏢 Office Hold' : Number(b) === QC_SORT ? '📥 Unit Sort' : 'Bin ' + b;
 // 2026-11-12 "can you have the bin in the confirm number on book area": the bin shows under the sticker number, and goes to Drafts with the book
+// v94 (2027-01-01) Papa Duck: "can the Bin number also stand out on the screen" - a big BIN box under the sticker number
 function pdBinShow(){ const el = $('pdbinline'); if (!el) return; const b = qcBookBin || (qcBin && qcBin.bin);
-  el.innerHTML = b ? '📦 Goes in <span style="background:#fff8e1;border:2px dashed #e0b84a;border-radius:6px;padding:0 8px">' + qcBinName(b) + '</span>' : '📦 Bin: getting your bin number…'; }
+  if (!b) { el.innerHTML = '📦 Bin: getting your bin number…'; return; }
+  const hold = Number(b) >= 900, big = hold ? qcBinName(b) : String(b);
+  el.innerHTML = '<div style="margin-top:6px;border:4px solid #c0392b;border-radius:12px;background:#fff8e1;text-align:center;padding:4px 10px 8px">' +
+    '<div style="font-size:1.1rem;font-weight:900;letter-spacing:.15em;color:#c0392b">📦 BIN</div>' +
+    '<div style="font-size:' + (hold ? '2rem' : '3.4rem') + ';font-weight:900;line-height:1;color:#1a1a1a">' + big + '</div></div>'; }
 async function qcBinToPd(pd){ const b = qcBookBin || (qcBin && qcBin.bin); if (!pd || !b) return;
   try { const x = await api('bin_pd', { pd: pd, bin: b, who: QC_WHO });
     if (qcBin && Number(qcBin.bin) === Number(b)) { qcBin.n = x.n; qcBin.cap = x.cap || qcBin.cap; }
