@@ -1,0 +1,5 @@
+-- 2027-01-02: L112 (bin 39) and L118 (bin 41): books with pre-scanned stickers from Unit Sort (901) snapped back to 901 after
+-- the Station put them in their real bin. Cause: piles_bin_push copied the pile's holding bin onto the draft when the pile got its draft_id.
+-- Fix 1: piles_bin_push never lets a holding bin (>= 900) overwrite a real bin (< 900) on a draft.
+-- Fix 2: bin_assign_pd (Station send) also moves the pre-scan pile out of the holding bin into the real bin.
+-- Resync: 45 piles (bin 39 x25, 41 x19, 38 x1) moved to their draft's bin. Full function bodies live in the database.
