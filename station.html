@@ -585,7 +585,8 @@ html.pdc .poolbox, html.pdc .pdconfirmbox { min-width:0 !important; }
 </head>
 <body>
 <div id="gwbar" style="display:none;position:sticky;top:0;z-index:999;background:#c0392b;color:#fff;padding:10px 14px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.3)"></div>
-<h1>🦆 Papa Duck Book Station v93 ⚡ Direct</h1>
+<h1>🦆 Papa Duck Book Station v93b ⚡ Direct</h1>
+<!-- v93b (2027-01-01) "still showing up": the big-jump "Typo? Yes, my sticker really is..." question is skipped when the sticker was pre-scanned (a real printed label). -->
 <!-- v93 (2027-01-01) Papa Duck: "can we take away the questions, is this my book, after I type in the pd#?" - the pre-scan box no longer asks;
      it just shows what the sticker was pre-scanned as. Fix-title / reprint moved behind a small tap. -->
 <!-- v92 (2026-12-27): the "skip it with Goodwill" hint is hidden when the book is already tossed / sent to Goodwill. -->
@@ -2663,6 +2664,7 @@ function stickerJump(){
   const f = $(POOL_FIELD[poolForNumber(n)]); if (!f) return null;
   const cur = (f.value || '').trim();
   if (cur === lbl || jumpOkLabel === lbl) return null;
+  if (prescanFound === d) return null;   /* v93b: a sticker we pre-scanned is a real printed label, never a typo - no "Typo?" question */
   const m = cur.match(/(\d+)\s*$/); if (!m) return null;
   const gap = n - parseInt(m[1], 10);
   if (Math.abs(gap) <= JUMP_LIMIT) return null;
@@ -2741,7 +2743,7 @@ $('pdconfirm').addEventListener('input', updatePdMatch);
 // v63 (2026-11-26) Papa Duck: "can you have it warn me when the tag does not match the book we have pre scanned, some of the tags fall off in the bin".
 // Typing the sticker number shows what that number was pre-scanned as, so a wrong tag is caught before the photos go up.
 // (Drafts also flags 🏷️ Sticker check on its own once the cloud reads the book.)
-let prescanT = null, prescanFor = '';
+let prescanT = null, prescanFor = ''; var prescanFound = '';   // var: stickerJump() may run before this line
 // v90 (2026-12-26) Papa Duck: "type the pd # of the pre scanned books and see the price it came up with ... this way I would either scan or skip".
 // Shows the scanner's price and its call (List / Goodwill / ...) with its one-line reason, right under the pre-scanned title.
 function prescanPriceLine(r){
@@ -2769,6 +2771,7 @@ function prescanShow(){
       const r = await dq2('select pipeline.pd_prescan(' + sq(d) + ') as r');
       if (prescanFor !== d) return;
       if (!r || !r.found) { el.innerHTML = ''; return; }
+      if (prescanFound !== d) { prescanFound = d; updatePdMatch(); }   // v93b: pre-scanned -> drop the big-jump "Typo?" question
       const pile = String(r.pile || '').toUpperCase();
       el.innerHTML = '<div style="border:2px solid #1f7791;background:#eef7fb;border-radius:8px;padding:6px 8px;font-size:.95em">' +
         '🏷️ <b>' + r.pd + '</b> was pre-scanned as:<div style="font-weight:800;font-size:1.05em;margin:2px 0">' + qcEsc(r.title || '(no title)') + '</div>' +
